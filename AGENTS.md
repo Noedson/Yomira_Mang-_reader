@@ -12,14 +12,15 @@
 - **Estilo Arquitetural:** Monólito Modular em Java 21 LTS com Spring Boot.
 - **Pacote Base:** `com.yomira`
 - **Módulos Planejados:**
-  - `identity`: Usuários, autenticação, autorização e perfis.
-  - `catalog`: Obras, autores, gêneros e metadados.
-  - `chapter`: Capítulos e páginas.
-  - `reading`: Leitura, histórico e progresso.
-  - `library`: Favoritos e listas personalizadas.
-  - `comments`: Comentários e avaliações.
-  - `notifications`: Notificações.
-  - `administration`: Moderação e painel administrativo.
+  - `identidade`: Usuários, autenticação, autorização e perfis.
+  - `catalogo`: Obras, autores, gêneros e metadados.
+  - `capitulo`: Capítulos e páginas.
+  - `leitura`: Leitura, histórico e progresso.
+  - `biblioteca`: Favoritos e listas personalizadas.
+  - `comentarios`: Comentários e avaliações.
+  - `notificacoes`: Notificações.
+  - `administracao`: Moderação e painel administrativo.
+  - `compartilhado`: Configurações globais, segurança transversal e exceções base.
 - **Banco de Dados:** PostgreSQL com migrações via Flyway. NUNCA usar `ddl-auto=update` em produção.
 - **Imagens e Mídia:** O banco de dados armazena apenas metadados e URLs. Arquivos pesados (páginas/capas) devem residir em Object Storage (S3/R2) servidos via CDN.
 - **Cache:** Redis como cache auxiliar, nunca como fonte definitiva de verdade.
