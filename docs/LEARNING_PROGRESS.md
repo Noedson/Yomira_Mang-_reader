@@ -25,6 +25,17 @@
    - Uso de `spring.jpa.hibernate.ddl-auto=validate` em conjunto com o **Flyway**, garantindo que toda evolução de schema ocorra via scripts SQL versionados (`V1__init_schemas.sql`).
    - Desativação do *Open Session in View* (`spring.jpa.open-in-view=false`) para evitar retenção desnecessária de conexões do banco durante a renderização HTTP.
 
+### Fase 2 — Arquitetura Compartilhada (`compartilhado`) e Preparação de `identidade`
+8. **Entidade Base (`@MappedSuperclass`) e Segurança de Domínio:**
+   - Identificadores `UUID` gerados automaticamente para mitigar ataques de enumeração e **IDOR**.
+   - Auditoria automática de datas (`@CreatedDate`, `@LastModifiedDate` com `Instant` em UTC) e controle de concorrência otimista (`@Version`).
+   - Imutabilidade externa: ausência de `setters` para campos sensíveis de infraestrutura (`id`, `criadoEm`, `atualizadoEm`, `versao`) prevenindo **Mass Assignment**.
+   - Implementação segura de `equals` e `hashCode` para entidades JPA (evitando colisão de entidades novas com `id == null` e mudança de hash após persistência), além da decisão arquitetural de **não utilizar Lombok** em prol de código Java 21 explícito (`record` para DTOs e entidades JPA sem efeitos colaterais de bytecode).
+   - Isolamento de `@EnableJpaAuditing` em `ConfiguracaoAuditoriaJPA` para não quebrar futuros testes fatiados (`@WebMvcTest`).
+9. **Tratamento Global de Exceções (RFC 9457 `ProblemDetail`):**
+   - Criação de exceções de negócio (`RecursoNaoEncontradoExcecao`, `RegraDeNegocioExcecao`) estendendo `RuntimeException` para garantir rollback transacional automático no Spring.
+   - Centralização no `@RestControllerAdvice` (`TratadorGlobalDeExcecoes`) retornando `ProblemDetail` padronizado (HTTP 404, 400 para `@Valid`, 422 para regras de negócio) e um fallback HTTP 500 que registra a stack trace apenas no log interno do servidor (`log.error(..., ex)`), sem jamais vazar detalhes internos para o cliente.
+
 ---
 
 ## 🛠️ O que foi Implementado
@@ -36,23 +47,52 @@
   - Estrutura dos 9 pacotes do Monólito Modular dentro de `com.yomira` documentados com `package-info.java`.
   - `application.properties` configurado com DataSource parametrizado via `.env`, Flyway, Hibernate `validate` e Actuator seguro.
   - Primeira migração `V1__init_schemas.sql` habilitando `pgcrypto` e validando o pipeline do Flyway.
+- **Fase 2 (Em andamento — Módulo `compartilhado` concluído):**
+  - `EntidadeBase.java` com `UUID`, auditoria temporal (`Instant`) e lock otimista (`@Version`).
+  - `ConfiguracaoAuditoriaJPA.java` habilitando auditoria do Spring Data JPA.
+  - `RecursoNaoEncontradoExcecao.java`, `RegraDeNegocioExcecao.java` e `TratadorGlobalDeExcecoes.java` (RFC 9457 `ProblemDetail`).
 
 ---
 
 ## ⚖️ Decisões Técnicas Importantes
 - **Java 21 LTS** e **Spring Boot 4.1.3** definidos como base do backend.
+- **Sem Lombok:** Uso de recursos nativos do Java 21 (`record`) e getters explícitos nas entidades JPA para evitar armadilhas de `equals/hashCode` e `LazyInitializationException`.
 - **Monólito Modular** com nomes de pacotes de domínio em **português** (Linguagem Ubíqua).
 - **Subprojeto `yomira-backend/`** mantido em diretório próprio na raiz para permitir futura separação limpa com o frontend.
-- **Flyway + `ddl-auto=validate`** como única forma de criação e alteração de tabelas no PostgreSQL.
+- **Flyway + `ddl-auto=validate`** como única forma de criação e alteração de tabelas no PostgreSQL (sempre criar a migração SQL `V2`, `V3`... antes da `@Entity` Java).
 
 ---
 
 ## 🧪 Testes e Validações Realizadas
 - Validação de sintaxe e injeção de variáveis com `docker compose config` e `docker compose up -d`.
-- Execução do teste de integração `YomiraBackendApplicationTests` via Maven (`.\mvnw.cmd test`) com sucesso (`Failures: 0, Errors: 0`).
+- Execução do teste de integração `YomiraBackendApplicationTests` via Maven (`.\mvnw.cmd test`) com sucesso (`Failures: 0, Errors: 0`) também na nova máquina após instalação do JDK 21 e conclusão do módulo `compartilhado`.
 - Inspeção direta no container PostgreSQL confirmando o registro da migração `V1__init_schemas.sql` na tabela `flyway_schema_history` com `success = t`.
 
 ---
 
+## 💬 Discussão e Planejamento Salvo — Módulo `identidade` (Próxima Sessão)
+
+### 1. Modelagem de Usuário e Segurança
+- **Papéis (`PapelUsuario` / Roles):**
+  - `LEITOR`: lê obras, favorita, comenta.
+  - `TRADUTOR` / `UPLOADER` *(decisão aberta para o início da próxima sessão: definir se haverá papel específico para quem envia capítulos/scans ou se apenas `MODERADOR`/`ADMIN` farão upload)*.
+  - `MODERADOR`: modera comentários e obras.
+  - `ADMIN`: controle total da plataforma.
+- **Estrutura da Tabela `usuarios` (herdando de `EntidadeBase`):**
+  - Campos herdados: `id` (`UUID`), `criado_em` (`TIMESTAMPTZ`), `atualizado_em` (`TIMESTAMPTZ`), `versao` (`BIGINT`).
+  - `nome_exibicao`: nickname/apelido público do usuário.
+  - `email`: único (`UNIQUE`), não nulo, usado para autenticação.
+  - `senha_hash`: **nunca** armazenar senha em texto puro; o próprio nome da coluna e do campo Java (`senhaHash`) explicita que ali só reside o hash criptográfico (Argon2id/BCrypt).
+  - `papel`: papel de autorização do usuário (`LEITOR`, `MODERADOR`, `ADMIN`, etc.).
+  - `ativo`: `BOOLEAN` (`default true`) para permitir desativação/banimento lógico (*soft disable*) sem destruir a integridade referencial de comentários e histórico.
+
+### 2. Roteiro Passo a Passo (Banco Primeiro → Java Depois)
+Como usamos `ddl-auto=validate`, a tabela precisa existir via Flyway antes da entidade `@Entity`:
+1. **Passo A:** Criar o enum `PapelUsuario.java` em `com.yomira.identidade`.
+2. **Passo B:** Criar a migração `V2__criar_tabela_usuarios.sql` em `src/main/resources/db/migration/`.
+3. **Passo C:** Criar a entidade JPA `Usuario.java` herdando de `EntidadeBase` e validar o schema com `.\mvnw.cmd test`.
+
+---
+
 ## ⚠️ Problemas ou Pendências
-- Nenhuma pendência técnica. Pronto para commit da Fase 1 e início da Fase 2.
+- Decidir na abertura da próxima sessão os valores definitivos do enum `PapelUsuario` (se inclui `UPLOADER`/`TRADUTOR`) e iniciar o Passo A.
