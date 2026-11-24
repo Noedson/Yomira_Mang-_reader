@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 3 / Fase 4 — Módulo `identidade` (Domínio e Persistência concluídos!) & Segurança de Senhas / Cadastro (Próximo passo).
-- **Última Tarefa Concluída:** Implementação e validação da camada de domínio e persistência do módulo `identidade` (`PapelUsuario`, migração Flyway `V2__criar_tabela_do_usuario.sql`, entidade `Usuario`, interface package-private `UsuarioRepositorio` e testes de integração `UsuarioRepositorioTests` com PostgreSQL).
-- **Próxima Tarefa:** Configurar hashing seguro de senhas (`PasswordEncoder` com Argon2id/BCrypt) e implementar o serviço de cadastro de usuários (`UsuarioServico`) com DTOs e validações.
+- **Fase Atual:** Fase 3 / Fase 4 — Módulo `identidade` (Domínio, Persistência, Segurança BCrypt e `UsuarioServico` concluídos!) & Endpoint REST de Cadastro (Próximo passo).
+- **Última Tarefa Concluída:** Configuração do Spring Security (`ConfiguracaoDeSeguranca` com `BCryptPasswordEncoder` custo 12, sessão `STATELESS` e política *Deny-by-Default*), DTOs imutáveis (`DadosCadastroUsuario` com Bean Validation e mascaramento de senha em `toString()`, `DadosUsuarioResposta`), serviço de cadastro (`UsuarioServico`) e testes automatizados (`UsuarioServicoTests`).
+- **Próxima Tarefa:** Na próxima máquina, criar o endpoint REST de cadastro (`UsuarioController` — `POST /api/v1/identidade/usuarios`) e seu teste de API (`MockMvc`) validando retorno `201 Created` e erros `ProblemDetail` (`400` e `422`).
 
 ---
 
@@ -46,6 +46,14 @@
 12. **Consultas Derivadas (*Query Methods*) e Testes Transacionais:**
     - Uso de `findByEmailIgnoreCase` e `existsByEmailIgnoreCase` gerando `PreparedStatements` parametrizados (`?`) nativamente protegidos contra *SQL Injection*.
     - Uso de `@Transactional` em testes de integração JUnit 5 (sem modificador `public` e com sufixo `*Tests.java` para o Maven Surefire) realizando rollback automático após cada teste.
+13. **Hashing Seguro de Senhas (`BCryptPasswordEncoder`) e Segurança de API (`SecurityFilterChain`):**
+    - Diferença entre criptografia reversível e hashing unidirecional com *Salt* aleatório e fator de custo (`BCrypt` custo 12 = $2^{12}$ rodadas, prevenindo *Rainbow Tables* e força bruta).
+    - Política *Stateless* (`SessionCreationPolicy.STATELESS`) para escalabilidade horizontal e *Deny-by-Default* (`anyRequest().authenticated()`).
+14. **Blindagem de Entrada/Saída com DTOs `record` e Serviço de Cadastro (`UsuarioServico`):**
+    - Prevenção de *Mass Assignment* e escalada de privilégio: `DadosCadastroUsuario` não aceita papel na entrada e `UsuarioServico` força `PapelUsuario.LEITOR`.
+    - Limite `@Size(min = 8, max = 72)` na senha para respeitar o limite de 72 bytes do BCrypt e prevenir *DoS* por exaustão de CPU com senhas gigantes.
+    - Sobrescrita do `toString()` no `DadosCadastroUsuario` mascarando `senha = [PROTEGIDO]` para evitar vazamento em logs, e `DadosUsuarioResposta` sem o campo `senhaHash`.
+    - Normalização universal de e-mail com `trim().toLowerCase(Locale.ROOT)`.
 
 ---
 
@@ -62,12 +70,15 @@
   - `EntidadeBase.java` com `UUID`, auditoria temporal (`Instant`) e lock otimista (`@Version`).
   - `ConfiguracaoAuditoriaJPA.java` habilitando auditoria do Spring Data JPA.
   - `RecursoNaoEncontradoExcecao.java`, `RegraDeNegocioExcecao.java` e `TratadorGlobalDeExcecoes.java` (RFC 9457 `ProblemDetail`).
+  - `ConfiguracaoDeSeguranca.java` com `BCryptPasswordEncoder(12)` e `SecurityFilterChain` Stateless.
 - **Fase 3 / Fase 4 (Em andamento — Módulo `identidade`):**
   - `PapelUsuario.java` (`LEITOR`, `UPLOADER`, `MODERADOR`, `ADMINISTRADOR`).
   - `V2__criar_tabela_do_usuario.sql` (tabela `usuarios` com PK, `uk_usuarios_email` e `chk_usuarios_papel`).
   - `Usuario.java` herdando de `EntidadeBase` com métodos de comportamento de domínio.
   - `UsuarioRepositorio.java` (*package-private*) com buscas parametrizadas por e-mail (`IgnoreCase`).
-  - `UsuarioRepositorioTests.java` validando auditoria automática, buscas e bloqueio de e-mail duplicado no PostgreSQL.
+  - `DadosCadastroUsuario.java` e `DadosUsuarioResposta.java` (DTOs `record`).
+  - `UsuarioServico.java` com normalização, validação de unicidade e hashing BCrypt.
+  - `UsuarioRepositorioTests.java` e `UsuarioServicoTests.java`.
 
 ---
 
@@ -77,13 +88,14 @@
 - **Monólito Modular** com nomes de pacotes de domínio em **português** (Linguagem Ubíqua) e pacote plano por módulo para aproveitar visibilidade *package-private* nos repositórios.
 - **Subprojeto `yomira-backend/`** mantido em diretório próprio na raiz para permitir futura separação limpa com o frontend.
 - **Flyway + `ddl-auto=validate`** como única forma de criação e alteração de tabelas no PostgreSQL (sempre criar a migração SQL `V2`, `V3`... antes da `@Entity` Java).
+- **BCrypt com Fator de Custo 12** via interface `PasswordEncoder` do Spring Security para hashing de senhas.
 
 ---
 
 ## 🧪 Testes e Validações Realizadas
 - Validação de sintaxe e injeção de variáveis com `docker compose config` e `docker compose up -d`.
 - Inspeção direta no container PostgreSQL confirmando as migrações `V1__init_schemas.sql` e `V2__criar_tabela_do_usuario.sql` na tabela `flyway_schema_history` com `success = t`.
-- Execução da suíte de testes (`.\mvnw.cmd test`) com 3 testes passando (`YomiraBackendApplicationTests` + 2 cenários em `UsuarioRepositorioTests`: persistência/auditoria/busca `IgnoreCase` e rejeição de e-mail duplicado via `DataIntegrityViolationException`).
+- Execução da suíte de testes (`.\mvnw.cmd test`) passando com sucesso (`YomiraBackendApplicationTests`, `UsuarioRepositorioTests` e `UsuarioServicoTests` validando hash BCrypt `$2a$12$`, `passwordEncoder.matches`, normalização de e-mail, `RegraDeNegocioExcecao` para e-mail duplicado e mascaramento de senha no `toString()`).
 
 ---
 
@@ -105,5 +117,6 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- Implementar hashing seguro de senhas (`PasswordEncoder` do Spring Security) e o serviço de cadastro de usuários (`UsuarioServico`) com DTOs `record` e validações.
+- Implementar na outra máquina o endpoint REST `UsuarioController.java` (`POST /api/v1/identidade/usuarios` ou `/api/v1/identidade/usuario`, alinhado com `ConfiguracaoDeSeguranca.java`) e seu teste de integração HTTP (`MockMvc`) validando retorno `201 Created` e erros RFC 9457 `ProblemDetail` (`400 Bad Request` para Bean Validation e `422 Unprocessable Entity` para e-mail duplicado).
+- *(Sequência do módulo `identidade`)* Implementar Login, Autenticação JWT + Refresh Token e proteção de endpoints.
 - *(Futuro)* Discutir privilégios de apoiadores/assinantes e modelagem do módulo/entidades de Scans.

@@ -64,6 +64,8 @@ public class Usuario extends EntidadeBase {
         this.ativo = true;
     }
 
+    // Getters
+
     public String getNomeExibicao() {
         return nomeExibicao;
     }
