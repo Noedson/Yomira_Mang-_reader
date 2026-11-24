@@ -70,20 +70,26 @@
 
 ---
 
-## 💬 Discussão e Planejamento Salvo — Módulo `identidade` (Próxima Sessão)
+## 💬 Discussão e Planejamento Salvo — Módulo `identidade`
 
-### 1. Modelagem de Usuário e Segurança
-- **Papéis (`PapelUsuario` / Roles):**
-  - `LEITOR`: lê obras, favorita, comenta.
-  - `TRADUTOR` / `UPLOADER` *(decisão aberta para o início da próxima sessão: definir se haverá papel específico para quem envia capítulos/scans ou se apenas `MODERADOR`/`ADMIN` farão upload)*.
-  - `MODERADOR`: modera comentários e obras.
-  - `ADMIN`: controle total da plataforma.
+### 1. Modelagem de Papéis, Scans e Segurança (Decisões Fechadas)
+- **Visitante (não autenticado):**
+  - Pode visualizar apenas o catálogo das obras registradas (`catalogo`).
+  - **NUNCA** acessa capítulos nem páginas (`capitulo`). *(Consequência arquitetural: capas públicas via CDN; páginas em Object Storage privado servidas apenas via URLs pré-assinadas de curta duração para usuários autenticados e ativos).*
+- **Papéis Globais (`PapelUsuario` — escopo da plataforma):**
+  - `LEITOR` *(padrão de todo novo cadastro)*: lê capítulos e páginas, gerencia próprio perfil, histórico/progresso (`leitura`), biblioteca/favoritos (`biblioteca`), comentários/avaliações próprios (`comentarios`) e notificações (`notificacoes`). Pode criar e participar de **Scans**.
+  - `UPLOADER` *(oficial da plataforma)*: tudo do `LEITOR` + cadastra novas obras e envia capítulos/páginas **em nome da plataforma Yomira**. **Segregação de Funções:** não pode alterar metadados de obras já existentes (solicita edição ao `MODERADOR` da plataforma).
+  - `MODERADOR` *(global)*: modera comentários/denúncias, edita metadados mediante revisão, remove conteúdo infrator e suspende contas/Scans que violem regras (não gerencia outros `MODERADOR`es/`ADMIN`s nem configurações críticas).
+  - `ADMIN` *(global)*: papel de maior autoridade da plataforma *(detalhamento dos poderes e de uma possível trilha de auditoria exclusiva para o `ADMIN` será feito em momento oportuno, ao aprofundar o módulo `administracao`)*.
+- **Conceitos Desacoplados de `PapelUsuario` (Decisões Arquiteturais):**
+  - **Apoiador / Assinante (*Entitlement*):** não é um `PapelUsuario`, pois tem ciclo de vida temporal (expiração/renovação) e pode coexistir com qualquer papel. Os privilégios do apoiador serão discutidos em momento oportuno.
+  - **Scans (Escopo Local):** um `LEITOR` pode criar uma Scan (continuando `LEITOR` globalmente) e torna-se `LIDER` dela, podendo convidar membros (participação por convite) e transferir a liderança para outro membro. Papéis internos da Scan (`PapelNaScan` — futuro): `UPLOADER` (cadastra/sobe capítulos pela Scan; solicita edição de metadados ao `MODERADOR` da Scan), `MODERADOR` (da Scan) e `LIDER`.
 - **Estrutura da Tabela `usuarios` (herdando de `EntidadeBase`):**
   - Campos herdados: `id` (`UUID`), `criado_em` (`TIMESTAMPTZ`), `atualizado_em` (`TIMESTAMPTZ`), `versao` (`BIGINT`).
   - `nome_exibicao`: nickname/apelido público do usuário.
   - `email`: único (`UNIQUE`), não nulo, usado para autenticação.
   - `senha_hash`: **nunca** armazenar senha em texto puro; o próprio nome da coluna e do campo Java (`senhaHash`) explicita que ali só reside o hash criptográfico (Argon2id/BCrypt).
-  - `papel`: papel de autorização do usuário (`LEITOR`, `MODERADOR`, `ADMIN`, etc.).
+  - `papel`: papel global de autorização (`LEITOR`, `UPLOADER`, `MODERADOR`, `ADMIN`).
   - `ativo`: `BOOLEAN` (`default true`) para permitir desativação/banimento lógico (*soft disable*) sem destruir a integridade referencial de comentários e histórico.
 
 ### 2. Roteiro Passo a Passo (Banco Primeiro → Java Depois)
@@ -95,4 +101,5 @@ Como usamos `ddl-auto=validate`, a tabela precisa existir via Flyway antes da en
 ---
 
 ## ⚠️ Problemas ou Pendências
-- Decidir na abertura da próxima sessão os valores definitivos do enum `PapelUsuario` (se inclui `UPLOADER`/`TRADUTOR`) e iniciar o Passo A.
+- Implementar o **Passo A** (`PapelUsuario.java`), **Passo B** (`V2__criar_tabela_usuarios.sql`) e **Passo C** (`Usuario.java`).
+- *(Futuro)* Discutir privilégios de apoiadores/assinantes e modelagem do módulo/entidades de Scans.
