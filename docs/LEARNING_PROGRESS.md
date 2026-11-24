@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 2 — Arquitetura Compartilhada `compartilhado` (Concluída!) & Módulo `identidade` (Próximo passo).
-- **Última Tarefa Concluída:** Preparação do ambiente na nova máquina (JDK 21, `.env`, Docker Compose) e conclusão do módulo `compartilhado` (`EntidadeBase`, `ConfiguracaoAuditoriaJPA`, exceções de domínio e `TratadorGlobalDeExcecoes` com RFC 9457 `ProblemDetail`), validado com `mvnw test`.
-- **Próxima Tarefa:** Iniciar o módulo `identidade` (`PapelUsuario`, migração Flyway `V2__criar_tabela_usuarios.sql` e entidade `Usuario`).
+- **Fase Atual:** Fase 3 / Fase 4 — Módulo `identidade` (Domínio e Persistência concluídos!) & Segurança de Senhas / Cadastro (Próximo passo).
+- **Última Tarefa Concluída:** Implementação e validação da camada de domínio e persistência do módulo `identidade` (`PapelUsuario`, migração Flyway `V2__criar_tabela_do_usuario.sql`, entidade `Usuario`, interface package-private `UsuarioRepositorio` e testes de integração `UsuarioRepositorioTests` com PostgreSQL).
+- **Próxima Tarefa:** Configurar hashing seguro de senhas (`PasswordEncoder` com Argon2id/BCrypt) e implementar o serviço de cadastro de usuários (`UsuarioServico`) com DTOs e validações.
 
 ---
 
@@ -36,6 +36,17 @@
    - Criação de exceções de negócio (`RecursoNaoEncontradoExcecao`, `RegraDeNegocioExcecao`) estendendo `RuntimeException` para garantir rollback transacional automático no Spring.
    - Centralização no `@RestControllerAdvice` (`TratadorGlobalDeExcecoes`) retornando `ProblemDetail` padronizado (HTTP 404, 400 para `@Valid`, 422 para regras de negócio) e um fallback HTTP 500 que registra a stack trace apenas no log interno do servidor (`log.error(..., ex)`), sem jamais vazar detalhes internos para o cliente.
 
+### Fase 3 / Fase 4 — Módulo `identidade` (Domínio e Persistência)
+10. **Defesa em Profundidade no Banco de Dados e JPA (`Usuario` & `V2`):**
+    - Uso de `@Enumerated(EnumType.STRING)` combinado com `CHECK constraint` (`chk_usuarios_papel`) no PostgreSQL, impedindo corrupção silenciosa ou escalada de privilégios por reordenação ordinal de enums.
+    - Uso de constraint `UNIQUE` (`uk_usuarios_email`) no banco para impedir contas duplicadas mesmo sob concorrência (*Race Condition*).
+    - Construtor vazio `protected Usuario()` para satisfazer o Hibernate sem permitir instanciação de usuários inválidos no código.
+11. **Encapsulamento de Módulo com Visibilidade *Package-Private*:**
+    - Manutenção do pacote plano em `com.yomira.identidade` para declarar `interface UsuarioRepositorio` **sem** o modificador `public`. Isso impede em tempo de compilação que outros módulos (`catalogo`, `comentarios`, etc.) acessem a tabela de usuários diretamente e façam *bypass* das regras de segurança do serviço de identidade.
+12. **Consultas Derivadas (*Query Methods*) e Testes Transacionais:**
+    - Uso de `findByEmailIgnoreCase` e `existsByEmailIgnoreCase` gerando `PreparedStatements` parametrizados (`?`) nativamente protegidos contra *SQL Injection*.
+    - Uso de `@Transactional` em testes de integração JUnit 5 (sem modificador `public` e com sufixo `*Tests.java` para o Maven Surefire) realizando rollback automático após cada teste.
+
 ---
 
 ## 🛠️ O que foi Implementado
@@ -47,17 +58,23 @@
   - Estrutura dos 9 pacotes do Monólito Modular dentro de `com.yomira` documentados com `package-info.java`.
   - `application.properties` configurado com DataSource parametrizado via `.env`, Flyway, Hibernate `validate` e Actuator seguro.
   - Primeira migração `V1__init_schemas.sql` habilitando `pgcrypto` e validando o pipeline do Flyway.
-- **Fase 2 (Em andamento — Módulo `compartilhado` concluído):**
+- **Fase 2 (Concluída — Módulo `compartilhado`):**
   - `EntidadeBase.java` com `UUID`, auditoria temporal (`Instant`) e lock otimista (`@Version`).
   - `ConfiguracaoAuditoriaJPA.java` habilitando auditoria do Spring Data JPA.
   - `RecursoNaoEncontradoExcecao.java`, `RegraDeNegocioExcecao.java` e `TratadorGlobalDeExcecoes.java` (RFC 9457 `ProblemDetail`).
+- **Fase 3 / Fase 4 (Em andamento — Módulo `identidade`):**
+  - `PapelUsuario.java` (`LEITOR`, `UPLOADER`, `MODERADOR`, `ADMINISTRADOR`).
+  - `V2__criar_tabela_do_usuario.sql` (tabela `usuarios` com PK, `uk_usuarios_email` e `chk_usuarios_papel`).
+  - `Usuario.java` herdando de `EntidadeBase` com métodos de comportamento de domínio.
+  - `UsuarioRepositorio.java` (*package-private*) com buscas parametrizadas por e-mail (`IgnoreCase`).
+  - `UsuarioRepositorioTests.java` validando auditoria automática, buscas e bloqueio de e-mail duplicado no PostgreSQL.
 
 ---
 
 ## ⚖️ Decisões Técnicas Importantes
 - **Java 21 LTS** e **Spring Boot 4.1.3** definidos como base do backend.
 - **Sem Lombok:** Uso de recursos nativos do Java 21 (`record`) e getters explícitos nas entidades JPA para evitar armadilhas de `equals/hashCode` e `LazyInitializationException`.
-- **Monólito Modular** com nomes de pacotes de domínio em **português** (Linguagem Ubíqua).
+- **Monólito Modular** com nomes de pacotes de domínio em **português** (Linguagem Ubíqua) e pacote plano por módulo para aproveitar visibilidade *package-private* nos repositórios.
 - **Subprojeto `yomira-backend/`** mantido em diretório próprio na raiz para permitir futura separação limpa com o frontend.
 - **Flyway + `ddl-auto=validate`** como única forma de criação e alteração de tabelas no PostgreSQL (sempre criar a migração SQL `V2`, `V3`... antes da `@Entity` Java).
 
@@ -65,8 +82,8 @@
 
 ## 🧪 Testes e Validações Realizadas
 - Validação de sintaxe e injeção de variáveis com `docker compose config` e `docker compose up -d`.
-- Execução do teste de integração `YomiraBackendApplicationTests` via Maven (`.\mvnw.cmd test`) com sucesso (`Failures: 0, Errors: 0`) também na nova máquina após instalação do JDK 21 e conclusão do módulo `compartilhado`.
-- Inspeção direta no container PostgreSQL confirmando o registro da migração `V1__init_schemas.sql` na tabela `flyway_schema_history` com `success = t`.
+- Inspeção direta no container PostgreSQL confirmando as migrações `V1__init_schemas.sql` e `V2__criar_tabela_do_usuario.sql` na tabela `flyway_schema_history` com `success = t`.
+- Execução da suíte de testes (`.\mvnw.cmd test`) com 3 testes passando (`YomiraBackendApplicationTests` + 2 cenários em `UsuarioRepositorioTests`: persistência/auditoria/busca `IgnoreCase` e rejeição de e-mail duplicado via `DataIntegrityViolationException`).
 
 ---
 
@@ -79,27 +96,14 @@
 - **Papéis Globais (`PapelUsuario` — escopo da plataforma):**
   - `LEITOR` *(padrão de todo novo cadastro)*: lê capítulos e páginas, gerencia próprio perfil, histórico/progresso (`leitura`), biblioteca/favoritos (`biblioteca`), comentários/avaliações próprios (`comentarios`) e notificações (`notificacoes`). Pode criar e participar de **Scans**.
   - `UPLOADER` *(oficial da plataforma)*: tudo do `LEITOR` + cadastra novas obras e envia capítulos/páginas **em nome da plataforma Yomira**. **Segregação de Funções:** não pode alterar metadados de obras já existentes (solicita edição ao `MODERADOR` da plataforma).
-  - `MODERADOR` *(global)*: modera comentários/denúncias, edita metadados mediante revisão, remove conteúdo infrator e suspende contas/Scans que violem regras (não gerencia outros `MODERADOR`es/`ADMIN`s nem configurações críticas).
-  - `ADMIN` *(global)*: papel de maior autoridade da plataforma *(detalhamento dos poderes e de uma possível trilha de auditoria exclusiva para o `ADMIN` será feito em momento oportuno, ao aprofundar o módulo `administracao`)*.
+  - `MODERADOR` *(global)*: modera comentários/denúncias, edita metadados mediante revisão, remove conteúdo infrator e suspende contas/Scans que violem regras (não gerencia outros `MODERADOR`es/`ADMINISTRADOR`es nem configurações críticas).
+  - `ADMINISTRADOR` *(global)*: papel de maior autoridade da plataforma *(detalhamento dos poderes e de uma possível trilha de auditoria exclusiva para o `ADMINISTRADOR` será feito em momento oportuno, ao aprofundar o módulo `administracao`)*.
 - **Conceitos Desacoplados de `PapelUsuario` (Decisões Arquiteturais):**
   - **Apoiador / Assinante (*Entitlement*):** não é um `PapelUsuario`, pois tem ciclo de vida temporal (expiração/renovação) e pode coexistir com qualquer papel. Os privilégios do apoiador serão discutidos em momento oportuno.
   - **Scans (Escopo Local):** um `LEITOR` pode criar uma Scan (continuando `LEITOR` globalmente) e torna-se `LIDER` dela, podendo convidar membros (participação por convite) e transferir a liderança para outro membro. Papéis internos da Scan (`PapelNaScan` — futuro): `UPLOADER` (cadastra/sobe capítulos pela Scan; solicita edição de metadados ao `MODERADOR` da Scan), `MODERADOR` (da Scan) e `LIDER`.
-- **Estrutura da Tabela `usuarios` (herdando de `EntidadeBase`):**
-  - Campos herdados: `id` (`UUID`), `criado_em` (`TIMESTAMPTZ`), `atualizado_em` (`TIMESTAMPTZ`), `versao` (`BIGINT`).
-  - `nome_exibicao`: nickname/apelido público do usuário.
-  - `email`: único (`UNIQUE`), não nulo, usado para autenticação.
-  - `senha_hash`: **nunca** armazenar senha em texto puro; o próprio nome da coluna e do campo Java (`senhaHash`) explicita que ali só reside o hash criptográfico (Argon2id/BCrypt).
-  - `papel`: papel global de autorização (`LEITOR`, `UPLOADER`, `MODERADOR`, `ADMIN`).
-  - `ativo`: `BOOLEAN` (`default true`) para permitir desativação/banimento lógico (*soft disable*) sem destruir a integridade referencial de comentários e histórico.
-
-### 2. Roteiro Passo a Passo (Banco Primeiro → Java Depois)
-Como usamos `ddl-auto=validate`, a tabela precisa existir via Flyway antes da entidade `@Entity`:
-1. **Passo A:** Criar o enum `PapelUsuario.java` em `com.yomira.identidade`.
-2. **Passo B:** Criar a migração `V2__criar_tabela_usuarios.sql` em `src/main/resources/db/migration/`.
-3. **Passo C:** Criar a entidade JPA `Usuario.java` herdando de `EntidadeBase` e validar o schema com `.\mvnw.cmd test`.
 
 ---
 
 ## ⚠️ Problemas ou Pendências
-- Implementar o **Passo A** (`PapelUsuario.java`), **Passo B** (`V2__criar_tabela_usuarios.sql`) e **Passo C** (`Usuario.java`).
+- Implementar hashing seguro de senhas (`PasswordEncoder` do Spring Security) e o serviço de cadastro de usuários (`UsuarioServico`) com DTOs `record` e validações.
 - *(Futuro)* Discutir privilégios de apoiadores/assinantes e modelagem do módulo/entidades de Scans.
