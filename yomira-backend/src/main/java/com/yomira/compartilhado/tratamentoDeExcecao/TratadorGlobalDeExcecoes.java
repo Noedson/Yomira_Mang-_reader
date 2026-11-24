@@ -1,0 +1,74 @@
+package com.yomira.compartilhado.tratamentoDeExcecao;
+
+// import do spring
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+//import do java
+import java.time.Instant;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@RestControllerAdvice
+public class TratadorGlobalDeExcecoes {
+    private static final Logger log = LoggerFactory.getLogger(TratadorGlobalDeExcecoes.class);
+
+    // 1. Recurso não Encontrado -> erro 404
+    @ExceptionHandler(RecursoNaoEncontradoExcecao.class)
+    public ProblemDetail tratadorDeRecursoNaoEncontrado(RecursoNaoEncontradoExcecao ex) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problema.setTitle("Acho que isso (ainda) não temos");
+        problema.setProperty("timestamp", Instant.now());
+        return problema;
+    }
+
+    // 2. Erro de Validação de entrada (@Valid) -> HTTP 400
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail tratarErroDeValidacao(MethodArgumentNotValidException ex) {
+        Map<String, String> errosPorCampo = ex.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .collect(Collectors.toMap(
+                        FieldError::getField,
+                        erro -> erro.getDefaultMessage() != null ? erro.getDefaultMessage() : "Valor inválido",
+                        (mensagem1, mensagem2) -> mensagem1));
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "Um ou mais campos estão inválidos. Verifique os dados enviados.");
+        problem.setTitle("Dados de entrada inválidos");
+        problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("campos", errosPorCampo);
+        return problem;
+    }
+
+    // 3. Violação de regra de negocio -> http 422
+    @ExceptionHandler(RegraDeNegocioExcecao.class)
+    public ProblemDetail tratarRegraDeNegocio(RegraDeNegocioExcecao ex) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+        problema.setTitle("Isso que tentou fazer é Proibido");
+        problema.setProperty("timestamp", Instant.now());
+        return problema;
+    }
+
+    // 4. Fallback de segurança para qualquer erro -> http 500
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail tratarErroInesperado(Exception ex) {
+        // Loga o erro real no servidor para o dev investigar
+        log.error("algo inesperado aconteceu", ex);
+
+        // NUNCA, JAMAIS expõe stack trace ou mensagens
+
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Ocorreu algo que não esperamos, volte mais tarde (desculpa eu)");
+        problema.setTitle("Erro interno no Servidor");
+        problema.setProperty("timestamp", Instant.now());
+        return problema;
+    }
+}
