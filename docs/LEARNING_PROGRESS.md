@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 1 — Fundamentos do Backend & Infraestrutura Local (Concluída com Sucesso!)
-- **Última Tarefa Concluída:** Configuração do Docker Compose (PostgreSQL 16 + Redis 7), variáveis de ambiente (`.env` / `.env.example`), esqueleto Spring Boot 4.1.3 em Java 21, estrutura de pacotes do Monólito Modular em português e primeira migração Flyway (`V1__init_schemas.sql`) validada via teste de integração.
-- **Próxima Tarefa:** Commit e push da Fase 1 para o GitHub; início da Fase 2 (Arquitetura Compartilhada `compartilhado` & Módulo `identidade`).
+- **Fase Atual:** Fase 2 — Arquitetura Compartilhada `compartilhado` (Concluída!) & Módulo `identidade` (Próximo passo).
+- **Última Tarefa Concluída:** Preparação do ambiente na nova máquina (JDK 21, `.env`, Docker Compose) e conclusão do módulo `compartilhado` (`EntidadeBase`, `ConfiguracaoAuditoriaJPA`, exceções de domínio e `TratadorGlobalDeExcecoes` com RFC 9457 `ProblemDetail`), validado com `mvnw test`.
+- **Próxima Tarefa:** Iniciar o módulo `identidade` (`PapelUsuario`, migração Flyway `V2__criar_tabela_usuarios.sql` e entidade `Usuario`).
 
 ---
 
