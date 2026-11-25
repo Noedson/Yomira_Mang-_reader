@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 5 — Módulo `catalogo` (Núcleo de Obras, Migração V3, Paginação, Busca por Título/Slug e Controle de Acesso RBAC concluídos com 100% dos testes passando!).
-- **Última Tarefa Concluída:** Ajuste do `Normalizer.Form.NFKD` no `ObraServico.gerarSlug` (decompondo caracteres de compatibilidade como `'ª'` em `'a'`) e validação completa da suíte `ObraControllerTests` (`UPLOADER`, `LEITOR`, `MODERADOR` e Visitante).
-- **Próxima Tarefa:** Decidir e implementar o próximo passo: **Módulo `capitulo` (Capítulos e Páginas de uma Obra)** ou **Gêneros/Tags no módulo `catalogo`**.
+- **Fase Atual:** Fase 5 — Módulo `catalogo` (**100% Concluída!** Obras, Gêneros Dinâmicos Muitos-para-Muitos, Upload Seguro de Capa com Magic Bytes, Paginação, Filtros e RBAC).
+- **Última Tarefa Concluída:** Implementação de Gêneros Dinâmicos (`Genero`, `V4__criar_tabelas_generos_e_obras_generos.sql`, `GeneroRepositorio`, endpoints de gestão/vínculo de gêneros e filtro `?genero=`), Upload Seguro de Capa (`ArmazenamentoCapaServico` validando *Magic Bytes* reais de PNG/JPEG/WebP e prevenindo *Path Traversal* / malware disfarçado), método de integração entre módulos (`existeObraPorId`) e suíte `ObraControllerTests` completa (7 cenários de integração passando).
+- **Próxima Tarefa:** Iniciar a **Fase 6 — Módulo `capitulo`** (Capítulos, Páginas, migração Flyway `V5`, comunicação com `catalogo` via `ObraServico.existeObraPorId` e bloqueio de visitantes não autenticados).
 
 ---
 
@@ -60,6 +60,17 @@
     - Filtro `OncePerRequestFilter` (`FiltroAutenticacaoJwt`) validando o cabeçalho `Authorization: Bearer <token>`, revalidando no banco se o usuário continua `ativo` e injetando o `Usuario` no `SecurityContextHolder` com a autoridade `ROLE_<PAPEL>`.
     - Prevenção de **IDOR** na consulta de perfil (`/api/v1/identidade/usuario/meuPerfil`) obtendo o usuário exclusivamente via `@AuthenticationPrincipal Usuario`, sem receber IDs manipuláveis na URL.
 
+### Fase 5 — Módulo `catalogo` (Obras, Gêneros Dinâmicos, Upload Seguro de Capa e RBAC)
+16. **Sanitização Unicode de Slugs (`Normalizer.Form.NFKD`) e Prevenção de Pagination DoS:**
+    - Uso de decomposição de compatibilidade `NFKD` para converter caracteres ordinais/especiais (como `'ª'` em `"2ª Temporada"` → `"2a-temporada"`) e remoção de diacríticos (`\p{M}`) gerando URLs amigáveis e seguras.
+    - Limite global `spring.data.web.pageable.max-page-size=50` impedindo que requisições maliciosas (`?size=9999999`) esgotem a memória RAM do servidor.
+17. **Modelagem de Gêneros Dinâmicos Curados (`Genero` & `obras_generos` — Flyway `V4`):**
+    - Em vez de um `Enum` estático que exigiria recompilação e deploy para cada novo gênero de mangá/webtoon, modelamos `Genero` como entidade persistida (`generos`) com `nome` e `slug` únicos, associada a `Obra` via tabela de junção `obras_generos` com chave primária composta `(obra_id, genero_id)`.
+    - **Segregação de Funções no Catálogo:** apenas `MODERADOR` e `ADMINISTRADOR` criam novos gêneros na taxonomia (`POST /api/v1/catalogo/obras/generos`) e editam metadados de obras existentes (`PUT /api/v1/catalogo/obras/{id}`), enquanto `UPLOADER` pode cadastrar obras novas, classificá-las com gêneros existentes (`PUT /{id}/generos`) e enviar a capa (`PATCH /{id}/capa`).
+18. **Upload Seguro de Mídia por Inspeção de *Magic Bytes* (`ArmazenamentoCapaServico`):**
+    - Desacoplamento entre JSON de metadados (`DadosCadastroObra` não aceita `urlCapa` arbitrária, prevenindo *Hotlinking* e *SSRF*) e upload binário (`MultipartFile`).
+    - Validação da assinatura binária real (*Magic Numbers* nos primeiros 12 bytes do `InputStream`: PNG `89 50 4E 47`, JPEG `FF D8 FF`, WebP `RIFF...WEBP`), rejeitando scripts ou executáveis maliciosos renomeados para `.png`, e geração de chave com `UUID.randomUUID()` ignorando o `getOriginalFilename()` do cliente (*Path Traversal*).
+
 ---
 
 ## 🛠️ O que foi Implementado
@@ -86,15 +97,16 @@
   - `UsuarioServico.java` com cadastro (BCrypt custo 12) e autenticação segura (anti-timing attack).
   - `UsuarioController.java` (`POST /api/v1/identidade/usuario`, `POST /api/v1/identidade/usuario/login` e `GET /api/v1/identidade/usuario/meuPerfil`).
   - `UsuarioRepositorioTests.java`, `UsuarioServicoTests.java`, `TokenServicoTests.java` e `UsuarioControllerTests.java`.
-- **Fase 5 (Em andamento — Módulo `catalogo`):**
+- **Fase 5 (Concluída — Módulo `catalogo`):**
   - `TipoObra.java` (`MANGA`, `MANHWA`, `MANHUA`, `WEBTOON`) e `StatusObra.java` (`EM_LANCAMENTO`, `HIATO`, `FINALIZADA`, `CANCELADA`).
-  - `V3__criar_tabela_de_obras.sql` (tabela `obras` com `uk_obras_slug`, constraints `CHECK` e índice B-Tree `idx_obras_titulo`).
-  - `Obra.java` herdando de `EntidadeBase`, com `atualizarMetadados(...)` e `atualizarCapa(...)` desacoplado da entrada de texto JSON.
-  - `ObraRepositorio.java` (*package-private*) com paginação (`Page<Obra>`, `Pageable`) e buscas por `slug` e `titulo`.
-  - `DadosCadastroObra.java` (sem `urlCapa`, evitando hotlinking/SSRF) e `DadoObraResposta.java`.
-  - `ObraServico.java` com geração/sanitização automática de `slug` e `@Transactional(readOnly = true)` para economia de memória RAM.
-  - `ObraController.java` (`POST`, `PUT /{id}`, `GET` paginado e `GET /{slug}`) + proteção RBAC (`hasAnyRole`) em `ConfiguracaoDeSeguranca.java` e proteção contra *Pagination DoS* (`spring.data.web.pageable.max-page-size=50`).
-  - `ObraControllerTests.java` testando RBAC com `@WithMockUser` (`UPLOADER`, `LEITOR`, `MODERADOR` e Visitante).
+  - `V3__criar_tabela_de_obras.sql` e `V4__criar_tabelas_generos_e_obras_generos.sql` (tabelas `obras`, `generos` e `obras_generos`).
+  - `Obra.java` e `Genero.java` herdando de `EntidadeBase`, com `definirGeneros(...)`, `atualizarMetadados(...)` e `atualizarCapa(...)`.
+  - `ObraRepositorio.java` e `GeneroRepositorio.java` (*package-private*) com paginação (`Page<Obra>`, `Pageable`) e buscas por `slug`, `titulo` e `generos.slug`.
+  - `DadosCadastroObra.java`, `DadoObraResposta.java`, `DadosCadastroGenero.java` e `DadosGeneroResposta.java`.
+  - `ArmazenamentoCapaServico.java` (*package-private*) validando *Magic Bytes* binários (PNG, JPEG, WebP) e tamanho máximo de 5 MB.
+  - `ObraServico.java` com geração/sanitização `NFKD` de `slug`, gestão de gêneros, upload de capa e `existeObraPorId(UUID)`.
+  - `ObraController.java` (`POST`, `PUT /{id}`, `GET` com filtro de título/gênero, `GET /{slug}`, `POST /generos`, `GET /generos`, `PUT /{id}/generos` e `PATCH /{id}/capa`) + regras RBAC em `ConfiguracaoDeSeguranca.java`.
+  - `ObraControllerTests.java` (7 testes de integração cobrindo RBAC, slugs `NFKD`, gêneros dinâmicos e inspeção de *Magic Bytes* contra arquivos maliciosos).
 
 ---
 
@@ -110,12 +122,12 @@
 
 ## 🧪 Testes e Validações Realizadas
 - Validação de sintaxe e injeção de variáveis com `docker compose config` e `docker compose up -d`.
-- Inspeção direta no container PostgreSQL confirmando as migrações `V1__init_schemas.sql` e `V2__criar_tabela_do_usuario.sql` na tabela `flyway_schema_history` com `success = t`.
-- Execução da suíte de testes (`.\mvnw.cmd test`) passando com sucesso (`YomiraBackendApplicationTests`, `UsuarioRepositorioTests`, `UsuarioServicoTests`, `TokenServicoTests` e `UsuarioControllerTests` validando cadastro `201 Created`, erros RFC 9457 `400`/`401`/`422`, emissão e verificação de JWT `HMAC-SHA256`, rejeição de tokens adulterados e acesso autenticado à rota protegida `/api/v1/identidade/usuario/meuPerfil`).
+- Inspeção direta no container PostgreSQL confirmando as migrações `V1__init_schemas.sql`, `V2__criar_tabela_do_usuario.sql`, `V3__criar_tabela_de_obras.sql` e `V4__criar_tabelas_generos_e_obras_generos.sql`.
+- Execução da suíte de testes (`.\mvnw.cmd test`) passando com sucesso (`YomiraBackendApplicationTests`, `UsuarioRepositorioTests`, `UsuarioServicoTests`, `TokenServicoTests`, `UsuarioControllerTests` e `ObraControllerTests` — validando cadastro, login JWT, RBAC de catálogo, slugs `NFKD`, gêneros dinâmicos e inspeção de *Magic Bytes* de PNG contra upload malicioso).
 
 ---
 
-## 💬 Discussão e Planejamento Salvo — Módulo `identidade`
+## 💬 Discussão e Planejamento Salvo — Módulos `identidade`, `catalogo` e Próximo Passo (`capitulo`)
 
 ### 1. Modelagem de Papéis, Scans e Segurança (Decisões Fechadas)
 - **Visitante (não autenticado):**
@@ -130,22 +142,24 @@
   - **Apoiador / Assinante (*Entitlement*):** não é um `PapelUsuario`, pois tem ciclo de vida temporal (expiração/renovação) e pode coexistir com qualquer papel. Os privilégios do apoiador serão discutidos em momento oportuno.
   - **Scans (Escopo Local):** um `LEITOR` pode criar uma Scan (continuando `LEITOR` globalmente) e torna-se `LIDER` dela, podendo convidar membros (participação por convite) e transferir a liderança para outro membro. Papéis internos da Scan (`PapelNaScan` — futuro): `UPLOADER` (cadastra/sobe capítulos pela Scan; solicita edição de metadados ao `MODERADOR` da Scan), `MODERADOR` (da Scan) e `LIDER`.
 
-### 2. Resumo da Sessão de Hoje (Autenticação JWT & Endpoint `/meuPerfil`) e Ponto de Retomada para Amanhã
-- **O que construímos e discutimos hoje:**
-  - **Contratos de Entrada Distintos (`DadosCadastroUsuario` vs `DadosLoginUsuario`):** por que não reaproveitar o DTO de cadastro no login (`nomeExibicao` não existe no login, e o Bean Validation do login não deve vazar a política de tamanho mínimo de senha via `400 Bad Request`, mantendo o limite de `max = 72` contra *DoS* de CPU no BCrypt).
-  - **Configuração Externa Segura (`JWT_SEGREDO` e `JWT_EXPIRACAO_SEGUNDOS`):** mapeamento sem acentos/cedilha em `application.properties` (`yomira.seguranca.jwt.*`), documentação em `.env.example` e verificação *Fail-Fast* no construtor do `TokenJwtServico` exigindo ao menos 32 bytes (256 bits) para o algoritmo `HMAC-SHA256`.
-  - **Anti-Enumeração e Anti-Timing Attack (`UsuarioServico.autenticar`):** resposta única HTTP `401 Unauthorized` (`CredenciaisInvalidasExcecao`) e cálculo de `passwordEncoder.matches` contra um hash BCrypt fictício de custo 12 quando o e-mail não é encontrado.
-  - **Filtro Stateless e Prevenção de IDOR (`FiltroAutenticacaoJwt` & `GET /api/v1/identidade/usuario/meuPerfil`):** interceptação do cabeçalho `Authorization: Bearer <token>`, checagem em banco se o usuário permanece `ativo`, injeção no `SecurityContextHolder` com `ROLE_<PAPEL>` e resolução segura via `@AuthenticationPrincipal Usuario` sem expor `{id}` na URL.
-- **Como retomar amanhã (Fase 5 — Módulo `catalogo`):**
+### 2. Ponto de Retomada para Amanhã — Fase 6: Módulo `capitulo`
+- **O que fechamos hoje (Fase 5 — Módulo `catalogo` 100% concluído):**
+  - Resolução de conflito Git e ajuste do `Normalizer.Form.NFKD` no `ObraServico.gerarSlug`.
+  - Decisão arquitetural por **Gêneros Dinâmicos Curados** (`Genero` + tabela associativa `obras_generos` na migração `V4`) em vez de `Enum` estático, permitindo que `MODERADOR` e `ADMINISTRADOR` cadastrem novos gêneros sem deploy e que `UPLOADER` vincule gêneros existentes às obras.
+  - Implementação do `ArmazenamentoCapaServico` validando **Magic Bytes** binários reais (PNG, JPEG, WebP) e tamanho máximo (5 MB), prevenindo upload de malware/scripts disfarçados de imagem e *Path Traversal*.
+  - Exposição do contrato público `ObraServico.existeObraPorId(UUID)` para comunicação desacoplada entre módulos.
+- **Como retomar amanhã (Fase 6 — Módulo `capitulo`):**
   1. Garantir que os containers estão rodando (`docker compose up -d`).
-  2. Habilitar autorização por método (`@EnableMethodSecurity`) em `ConfiguracaoDeSeguranca` para permitir regras baseadas nos papéis (`@PreAuthorize("hasAnyRole('UPLOADER', 'MODERADOR', 'ADMINISTRADOR')")`).
-  3. Modelar o domínio do `catalogo` ("Banco Primeiro → Java Depois"):
-     - Enums de catálogo (ex.: `StatusObra`: `EM_ANDAMENTO`, `CONCLUIDA`, `HIATO`, `CANCELADA`; `TipoObra`: `MANGA`, `MANHWA`, `MANHUA`).
-     - Migração Flyway `V3__criar_tabela_obras.sql` (lembrando da regra do `AGENTS.md`: o banco armazena apenas metadados e a URL da capa em CDN/Object Storage, nunca arquivos binários; e respeitando a Segregação de Funções onde `UPLOADER` cadastra novas obras, mas edições posteriores exigem `MODERADOR`/`ADMINISTRADOR`).
-     - Entidade `Obra` herdando de `EntidadeBase`, `ObraRepositorio` (*package-private*), `ObraServico` e `ObraController` (com `GET /api/v1/catalogo/obras` público para visitantes e `POST /api/v1/catalogo/obras` restrito aos papéis autorizados).
+  2. Criar a migração Flyway `V5__criar_tabelas_capitulos_e_paginas.sql`:
+     - Tabela `capitulos` (`id`, `obra_id`, `numero NUMERIC(6,2)` para suportar capítulos fracionários como `10.5`, `titulo`, auditoria `EntidadeBase`, `UNIQUE (obra_id, numero)` e `CHECK (numero >= 0)`).
+     - Tabela `paginas_capitulo` (`capitulo_id`, `ordem INTEGER`, `url_imagem VARCHAR(500)`, chave primária composta `(capitulo_id, ordem)` e `CHECK (ordem >= 1)`).
+  3. Criar a entidade `Capitulo` (guardando `UUID obraId` para manter o desacoplamento do módulo `catalogo`) e o Value Object `@Embeddable PaginaCapitulo`.
+  4. Criar `CapituloRepositorio` (*package-private*), `CapituloServico` (consultando `obraServico.existeObraPorId(obraId)`) e `CapituloController`:
+     - Leitura de capítulos e páginas (`GET`): exigindo usuário autenticado (`authenticated()` — **Visitantes bloqueados!**).
+     - Publicação de capítulos (`POST`): restrita a `UPLOADER`, `MODERADOR` e `ADMINISTRADOR`.
 
 ---
 
 ## ⚠️ Problemas ou Pendências
-- Definir e iniciar o próximo incremento de domínio (Gêneros/Classificação no `catalogo` ou Módulo `capitulo` — Capítulos e Páginas restritos a usuários autenticados).
+- Iniciar a **Fase 6 — Módulo `capitulo`** (modelagem de `Capitulo` e `PaginaCapitulo`, migração Flyway `V5`, validação cruzada com `ObraServico.existeObraPorId` e proteção exigindo usuário autenticado para leitura).
 - *(Futuro)* Implementar Refresh Token com Redis, discutir privilégios de apoiadores/assinantes e modelagem das entidades de Scans.

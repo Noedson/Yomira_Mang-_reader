@@ -2,10 +2,18 @@ package com.yomira.catalogo;
 
 import com.yomira.compartilhado.EntidadeBase;
 
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 
 @Entity
@@ -37,6 +45,10 @@ public class Obra extends EntidadeBase {
 
     @Column(name = "url_capa", length = 500)
     private String urlCapa;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "obras_generos", joinColumns = @JoinColumn(name = "obra_id"), inverseJoinColumns = @JoinColumn(name = "genero_id"))
+    private Set<Genero> generos = new HashSet<>();
 
     /**
      * Construtor exigido pelo JPA/Hibernate
@@ -85,6 +97,13 @@ public class Obra extends EntidadeBase {
 
     }
 
+    public void definirGeneros(Set<Genero> novosGeneros) {
+        this.generos.clear();
+        if (novosGeneros != null) {
+            this.generos.addAll(novosGeneros);
+        }
+    }
+
     public void atualizarCapa(String novaUrlCapaGeradaPeloStorage) {
         this.urlCapa = novaUrlCapaGeradaPeloStorage;
     }
@@ -119,6 +138,10 @@ public class Obra extends EntidadeBase {
 
     public String getUrlCapa() {
         return urlCapa;
+    }
+
+    public Set<Genero> getGeneros() {
+        return Collections.unmodifiableSet(generos);
     }
 
 }

@@ -47,7 +47,13 @@ public class ConfiguracaoDeSeguranca {
                                 // Regras RBCA do módulo de Catálogo
                                 .requestMatchers(HttpMethod.GET, "/api/v1/catalogo/obras", "/api/v1/catalogo/obras/**")
                                 .permitAll()
+                                .requestMatchers(HttpMethod.PATCH, "/api/v1/catalogo/obras/*/capa")
+                                .hasAnyRole("UPLOADER", "MODERADOR", "ADMINISTRADOR")
+                                .requestMatchers(HttpMethod.POST, "/api/v1/catalogo/obras/generos")
+                                .hasAnyRole("MODERADOR", "ADMINISTRADOR")
                                 .requestMatchers(HttpMethod.POST, "/api/v1/catalogo/obras")
+                                .hasAnyRole("UPLOADER", "MODERADOR", "ADMINISTRADOR")
+                                .requestMatchers(HttpMethod.PUT, "/api/v1/catalogo/obras/*/generos")
                                 .hasAnyRole("UPLOADER", "MODERADOR", "ADMINISTRADOR")
                                 .requestMatchers(HttpMethod.PUT, "/api/v1/catalogo/obras/**")
                                 .hasAnyRole("MODERADOR", "ADMINISTRADOR")

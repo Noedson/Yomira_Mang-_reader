@@ -1,6 +1,8 @@
 package com.yomira.catalogo;
 
 import java.net.URI;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -17,7 +19,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.multipart.MultipartFile;
+
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 
 @RestController
 @RequestMapping("/api/v1/catalogo/obras")
@@ -51,8 +59,9 @@ public class ObraController {
     @GetMapping
     public ResponseEntity<Page<DadoObraResposta>> listar(
             @RequestParam(required = false) String titulo,
+            @RequestParam(required = false) String genero,
             @PageableDefault(size = 12, sort = "titulo") Pageable paginacao) {
-        Page<DadoObraResposta> pagina = obraServico.listar(titulo, paginacao);
+        Page<DadoObraResposta> pagina = obraServico.listar(titulo, genero, paginacao);
         return ResponseEntity.ok(pagina);
     }
 
@@ -61,6 +70,37 @@ public class ObraController {
             @PathVariable String slug) {
         DadoObraResposta resposta = obraServico.buscarPorSlug(slug);
         return ResponseEntity.ok(resposta);
+    }
+
+    @PostMapping("/generos")
+    public ResponseEntity<DadosGeneroResposta> cadastrarGenero(
+            @Valid @RequestBody DadosCadastroGenero dados) {
+        DadosGeneroResposta resposta = obraServico.cadastrarGenero(dados);
+        URI uri = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{slug}")
+                .buildAndExpand(resposta.slug())
+                .toUri();
+        return ResponseEntity.created(uri).body(resposta);
+    }
+
+    @GetMapping("/generos")
+    public ResponseEntity<List<DadosGeneroResposta>> listarGeneros() {
+        return ResponseEntity.ok(obraServico.listarGenero());
+    }
+
+    @PutMapping("/{id}/generos")
+    public ResponseEntity<DadoObraResposta> definirGeneros(
+            @PathVariable UUID id,
+            @RequestBody @NotEmpty Set<UUID> generosId) {
+        return ResponseEntity.ok(obraServico.definirGeneroDaObra(id, generosId));
+
+    }
+
+    @PatchMapping(value = "/{id}/capa", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DadoObraResposta> atualizarCapa(
+            @PathVariable UUID id,
+            @RequestParam("arquivo") MultipartFile arquivo) {
+        return ResponseEntity.ok(obraServico.atualizarCapa(id, arquivo));
     }
 
 }

@@ -1,6 +1,8 @@
 package com.yomira.catalogo;
 
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 
 public record DadoObraResposta(
@@ -13,11 +15,16 @@ public record DadoObraResposta(
         TipoObra tipo,
         StatusObra status,
         String urlCapa, // Não faz sentido ter uma url,
+        List<DadosGeneroResposta> generos,
         Instant criadoEm,
         Instant atualizadoEm
 
 ) {
     public static DadoObraResposta resposta(Obra obra) {
+        List<DadosGeneroResposta> generoOrdenados = obra.getGeneros().stream()
+                .sorted(Comparator.comparing(Genero::getNome))
+                .map(DadosGeneroResposta::reposta)
+                .toList();
         return new DadoObraResposta(
                 obra.getId(),
                 obra.getTitulo(),
@@ -28,6 +35,7 @@ public record DadoObraResposta(
                 obra.getTipo(),
                 obra.getStatus(),
                 obra.getUrlCapa(), // Não faz sentido ter url
+                generoOrdenados,
                 obra.getCriadoEm(),
                 obra.getAtualizadoEm());
     }

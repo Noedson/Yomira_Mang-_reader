@@ -7,17 +7,27 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.web.multipart.MultipartFile;
+
 import java.text.Normalizer;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class ObraServico {
 
     private final ObraRepositorio obraRepositorio;
+    private final GeneroRepositorio generoRepositorio;
+    private final ArmazenamentoCapaServico armazenamentoCapaServico;
 
-    public ObraServico(ObraRepositorio obraRepositorio) {
+    public ObraServico(ObraRepositorio obraRepositorio, GeneroRepositorio generoRepositorio,
+            ArmazenamentoCapaServico armazenamentoCapaServico) {
         this.obraRepositorio = obraRepositorio;
+        this.generoRepositorio = generoRepositorio;
+        this.armazenamentoCapaServico = armazenamentoCapaServico;
     }
 
     @Transactional
@@ -68,7 +78,13 @@ public class ObraServico {
     }
 
     @Transactional(readOnly = true)
-    public Page<DadoObraResposta> listar(String termoBusca, Pageable paginacao) {
+    public Page<DadoObraResposta> listar(String termoBusca, String generoSlug, Pageable paginacao) {
+
+        if (generoSlug != null && !generoSlug.isBlank()) {
+            return obraRepositorio.findByGenerosSlugIgnoreCase(generoSlug.trim(), paginacao)
+                    .map(DadoObraResposta::resposta);
+        }
+
         if (termoBusca == null || termoBusca.isBlank()) {
             return obraRepositorio.findAll(paginacao)
                     .map(DadoObraResposta::resposta);
@@ -84,6 +100,58 @@ public class ObraServico {
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo."));
 
         return DadoObraResposta.resposta(obra);
+    }
+
+    @Transactional
+    public DadosGeneroResposta cadastrarGenero(DadosCadastroGenero dados) {
+        String nomeLimpo = dados.nome().trim();
+        String slug = gerarSlug(nomeLimpo);
+
+        if (generoRepositorio.existsBySlugIgnoreCase(slug)) {
+            throw new RegraDeNegocioExcecao("Já existe um genero cadastrado com este nome");
+        }
+
+        Genero novGenero = generoRepositorio.save(new Genero(nomeLimpo, slug));
+        return DadosGeneroResposta.reposta(novGenero);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DadosGeneroResposta> listarGenero() {
+
+        return generoRepositorio.findAllByOrderByNomeAsc()
+                .stream()
+                .map(DadosGeneroResposta::reposta)
+                .toList();
+    }
+
+    @Transactional
+    public DadoObraResposta definirGeneroDaObra(UUID obraId, Set<UUID> generosIds) {
+
+        Obra obra = obraRepositorio.findById(obraId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrado no catalogo"));
+        List<Genero> generosEncontrados = generoRepositorio.findAllById(generosIds);
+
+        if (generosEncontrados.size() != generosIds.size()) {
+            throw new RecursoNaoEncontradoExcecao("Um ou mais generos informados não existe no catálogo");
+        }
+
+        obra.definirGeneros(new HashSet<>(generosEncontrados));
+        return DadoObraResposta.resposta(obra);
+    }
+
+    @Transactional
+    public DadoObraResposta atualizarCapa(UUID obraId, MultipartFile arquivoCapa) {
+        Obra obra = obraRepositorio.findById(obraId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não Encontrado no catalogo."));
+
+        String novaUrlCapa = armazenamentoCapaServico.validarEArmazenarCapa(obra.getId(), arquivoCapa);
+        obra.atualizarCapa(novaUrlCapa);
+        return DadoObraResposta.resposta(obra);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean existeObraPorId(UUID obraId) {
+        return obraRepositorio.existsById(obraId);
     }
 
     // --- Métodos Utilitários de Higienização e Segurança ---
