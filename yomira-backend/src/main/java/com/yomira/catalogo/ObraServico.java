@@ -89,7 +89,7 @@ public class ObraServico {
     // --- Métodos Utilitários de Higienização e Segurança ---
 
     String gerarSlug(String titulo) {
-        String semAcentos = Normalizer.normalize(titulo, Normalizer.Form.NFD)
+        String semAcentos = Normalizer.normalize(titulo, Normalizer.Form.NFKD)
                 .replaceAll("\\p{M}", "");
 
         String slug = semAcentos.toLowerCase(Locale.ROOT)

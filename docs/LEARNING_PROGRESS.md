@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 5 — Módulo `catalogo` (Implementado! Ajuste final de 1 asserção Unicode `NFD` vs `NFKD` no `gerarSlug` / `ObraControllerTests` para o próximo computador).
-- **Última Tarefa Concluída:** Implementação completa do núcleo do módulo `catalogo` (`TipoObra`, `StatusObra`, migração Flyway `V3__criar_tabela_de_obras.sql`, entidade `Obra` desacoplando upload de capa dos metadados, `ObraRepositorio` package-private com paginação `Pageable`, `DadosCadastroObra`, `DadoObraResposta`, `ObraServico` com sanitização de slug e `@Transactional(readOnly = true)`, `ObraController`, regras RBAC na `ConfiguracaoDeSeguranca`, proteção `max-page-size=50` e `ObraControllerTests`).
-- **Próxima Tarefa:** No outro computador, ajustar o `Normalizer.Form.NFKD` (ou o slug esperado `"solo-leveling-arise-2-temporada"`) no teste `devePermitirQueUploaderCadastreNovaObraEGereSlugSanitizado` em `ObraControllerTests` (4 dos 5 testes já passaram!) e prosseguir com o módulo `catalogo` / upload seguro de capa.
+- **Fase Atual:** Fase 5 — Módulo `catalogo` (Núcleo de Obras, Migração V3, Paginação, Busca por Título/Slug e Controle de Acesso RBAC concluídos com 100% dos testes passando!).
+- **Última Tarefa Concluída:** Ajuste do `Normalizer.Form.NFKD` no `ObraServico.gerarSlug` (decompondo caracteres de compatibilidade como `'ª'` em `'a'`) e validação completa da suíte `ObraControllerTests` (`UPLOADER`, `LEITOR`, `MODERADOR` e Visitante).
+- **Próxima Tarefa:** Decidir e implementar o próximo passo: **Módulo `capitulo` (Capítulos e Páginas de uma Obra)** ou **Gêneros/Tags no módulo `catalogo`**.
 
 ---
 
@@ -147,5 +147,5 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- **Ajuste rápido no outro computador (`ObraControllerTests` / `ObraServico.gerarSlug`):** 4 dos 5 testes em `ObraControllerTests` já passaram de primeira (`403` para `LEITOR`, `403` para `UPLOADER` em `PUT` por Segregação de Funções, `200` para `MODERADOR` em `PUT` e `200` para Visitante em `GET`). O único teste que falhou (`devePermitirQueUploaderCadastreNovaObraEGereSlugSanitizado`) gerou `"solo-leveling-arise-2-temporada"` em vez de `"solo-leveling-arise-2a-temporada"` porque o símbolo ordinal `'ª'` só se decompõe em `'a'` com `Normalizer.Form.NFKD` (Decomposição de Compatibilidade) em vez de `NFD`! Basta trocar `Form.NFD` por `Form.NFKD` na linha 92 do `ObraServico.java`.
+- Definir e iniciar o próximo incremento de domínio (Gêneros/Classificação no `catalogo` ou Módulo `capitulo` — Capítulos e Páginas restritos a usuários autenticados).
 - *(Futuro)* Implementar Refresh Token com Redis, discutir privilégios de apoiadores/assinantes e modelagem das entidades de Scans.
