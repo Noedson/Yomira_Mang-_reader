@@ -121,8 +121,22 @@
   - **Apoiador / Assinante (*Entitlement*):** não é um `PapelUsuario`, pois tem ciclo de vida temporal (expiração/renovação) e pode coexistir com qualquer papel. Os privilégios do apoiador serão discutidos em momento oportuno.
   - **Scans (Escopo Local):** um `LEITOR` pode criar uma Scan (continuando `LEITOR` globalmente) e torna-se `LIDER` dela, podendo convidar membros (participação por convite) e transferir a liderança para outro membro. Papéis internos da Scan (`PapelNaScan` — futuro): `UPLOADER` (cadastra/sobe capítulos pela Scan; solicita edição de metadados ao `MODERADOR` da Scan), `MODERADOR` (da Scan) e `LIDER`.
 
+### 2. Resumo da Sessão de Hoje (Autenticação JWT & Endpoint `/meuPerfil`) e Ponto de Retomada para Amanhã
+- **O que construímos e discutimos hoje:**
+  - **Contratos de Entrada Distintos (`DadosCadastroUsuario` vs `DadosLoginUsuario`):** por que não reaproveitar o DTO de cadastro no login (`nomeExibicao` não existe no login, e o Bean Validation do login não deve vazar a política de tamanho mínimo de senha via `400 Bad Request`, mantendo o limite de `max = 72` contra *DoS* de CPU no BCrypt).
+  - **Configuração Externa Segura (`JWT_SEGREDO` e `JWT_EXPIRACAO_SEGUNDOS`):** mapeamento sem acentos/cedilha em `application.properties` (`yomira.seguranca.jwt.*`), documentação em `.env.example` e verificação *Fail-Fast* no construtor do `TokenJwtServico` exigindo ao menos 32 bytes (256 bits) para o algoritmo `HMAC-SHA256`.
+  - **Anti-Enumeração e Anti-Timing Attack (`UsuarioServico.autenticar`):** resposta única HTTP `401 Unauthorized` (`CredenciaisInvalidasExcecao`) e cálculo de `passwordEncoder.matches` contra um hash BCrypt fictício de custo 12 quando o e-mail não é encontrado.
+  - **Filtro Stateless e Prevenção de IDOR (`FiltroAutenticacaoJwt` & `GET /api/v1/identidade/usuario/meuPerfil`):** interceptação do cabeçalho `Authorization: Bearer <token>`, checagem em banco se o usuário permanece `ativo`, injeção no `SecurityContextHolder` com `ROLE_<PAPEL>` e resolução segura via `@AuthenticationPrincipal Usuario` sem expor `{id}` na URL.
+- **Como retomar amanhã (Fase 5 — Módulo `catalogo`):**
+  1. Garantir que os containers estão rodando (`docker compose up -d`).
+  2. Habilitar autorização por método (`@EnableMethodSecurity`) em `ConfiguracaoDeSeguranca` para permitir regras baseadas nos papéis (`@PreAuthorize("hasAnyRole('UPLOADER', 'MODERADOR', 'ADMINISTRADOR')")`).
+  3. Modelar o domínio do `catalogo` ("Banco Primeiro → Java Depois"):
+     - Enums de catálogo (ex.: `StatusObra`: `EM_ANDAMENTO`, `CONCLUIDA`, `HIATO`, `CANCELADA`; `TipoObra`: `MANGA`, `MANHWA`, `MANHUA`).
+     - Migração Flyway `V3__criar_tabela_obras.sql` (lembrando da regra do `AGENTS.md`: o banco armazena apenas metadados e a URL da capa em CDN/Object Storage, nunca arquivos binários; e respeitando a Segregação de Funções onde `UPLOADER` cadastra novas obras, mas edições posteriores exigem `MODERADOR`/`ADMINISTRADOR`).
+     - Entidade `Obra` herdando de `EntidadeBase`, `ObraRepositorio` (*package-private*), `ObraServico` e `ObraController` (com `GET /api/v1/catalogo/obras` público para visitantes e `POST /api/v1/catalogo/obras` restrito aos papéis autorizados).
+
 ---
 
 ## ⚠️ Problemas ou Pendências
-- Iniciar a **Fase 5 — Módulo `catalogo`** (modelagem de `Obra`, `StatusObra`, `Demografia`/`Genero`, migração Flyway `V3`, listagem pública para visitantes e cadastro restrito a `UPLOADER`/`MODERADOR`/`ADMINISTRADOR`).
+- Iniciar amanhã a **Fase 5 — Módulo `catalogo`** conforme o roteiro salvo na seção 2 acima.
 - *(Futuro)* Implementar Refresh Token com Redis, discutir privilégios de apoiadores/assinantes e modelagem das entidades de Scans.
