@@ -9,6 +9,9 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import com.yomira.identidade.FiltroAutenticacaoJwt;
 
 @Configuration
 @EnableWebSecurity
@@ -32,14 +35,18 @@ public class ConfiguracaoDeSeguranca {
      */
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            FiltroAutenticacaoJwt filtroAutenticacaoJwt) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(
                         autorizacao -> autorizacao.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/v1/identidade/usuario").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/v1/identidade/usuario/login").permitAll()
                                 .anyRequest()
-                                .authenticated());
+                                .authenticated())
+                .addFilterBefore(filtroAutenticacaoJwt, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 }

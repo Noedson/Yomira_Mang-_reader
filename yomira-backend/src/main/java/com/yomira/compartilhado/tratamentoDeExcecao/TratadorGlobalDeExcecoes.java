@@ -71,4 +71,14 @@ public class TratadorGlobalDeExcecoes {
         problema.setProperty("timestamp", Instant.now());
         return problema;
     }
+
+    // 5. Falha de autenticação (Login invalido ou token ausente/expirado) -> HTTP
+    // 401
+    @ExceptionHandler(CredenciaisInvalidasExcecao.class)
+    public ProblemDetail tratarCredenciaisInvalidas(CredenciaisInvalidasExcecao ex) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
+        problema.setTitle("Falha de Autenticação");
+        problema.setProperty("timestamp", Instant.now());
+        return problema;
+    }
 }
