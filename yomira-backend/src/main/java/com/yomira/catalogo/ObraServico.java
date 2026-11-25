@@ -1,0 +1,113 @@
+package com.yomira.catalogo;
+
+import com.yomira.compartilhado.tratamentoDeExcecao.RecursoNaoEncontradoExcecao;
+import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.text.Normalizer;
+import java.util.Locale;
+import java.util.UUID;
+
+@Service
+public class ObraServico {
+
+    private final ObraRepositorio obraRepositorio;
+
+    public ObraServico(ObraRepositorio obraRepositorio) {
+        this.obraRepositorio = obraRepositorio;
+    }
+
+    @Transactional
+    public DadoObraResposta cadastrar(DadosCadastroObra dados) {
+        String tituloLimpo = dados.titulo().trim();
+        String slug = gerarSlug(tituloLimpo);
+
+        if (obraRepositorio.existsBySlugIgnoreCase(slug)) {
+            throw new RegraDeNegocioExcecao("Já existe uma obra cadastrada com este título ou identificador.");
+        }
+
+        Obra novaObra = new Obra(
+                tituloLimpo,
+                slug,
+                limparTextoOpcional(dados.sinopse()),
+                limparTextoOpcional(dados.autor()),
+                limparTextoOpcional(dados.artista()),
+                dados.tipo(),
+                dados.status());
+
+        Obra obraSalva = obraRepositorio.save(novaObra);
+        return DadoObraResposta.resposta(obraSalva);
+    }
+
+    @Transactional
+    public DadoObraResposta atualizarMetadados(UUID id, DadosCadastroObra dados) {
+        Obra obra = obraRepositorio.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo."));
+
+        String tituloLimpo = dados.titulo().trim();
+        String novoSlug = gerarSlug(tituloLimpo);
+
+        // Se o slug mudou, verifica se já não pertence a outra obra diferente
+        if (!obra.getSlug().equalsIgnoreCase(novoSlug) && obraRepositorio.existsBySlugIgnoreCase(novoSlug)) {
+            throw new RegraDeNegocioExcecao("Já existe outra obra utilizando o título/identificador informado.");
+        }
+
+        obra.atualizarMetadados(
+                tituloLimpo,
+                novoSlug,
+                limparTextoOpcional(dados.sinopse()),
+                limparTextoOpcional(dados.autor()),
+                limparTextoOpcional(dados.artista()),
+                dados.tipo(),
+                dados.status());
+
+        return DadoObraResposta.resposta(obra);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<DadoObraResposta> listar(String termoBusca, Pageable paginacao) {
+        if (termoBusca == null || termoBusca.isBlank()) {
+            return obraRepositorio.findAll(paginacao)
+                    .map(DadoObraResposta::resposta);
+        }
+
+        return obraRepositorio.findByTituloContainingIgnoreCase(termoBusca.trim(), paginacao)
+                .map(DadoObraResposta::resposta);
+    }
+
+    @Transactional(readOnly = true)
+    public DadoObraResposta buscarPorSlug(String slug) {
+        Obra obra = obraRepositorio.findBySlugIgnoreCase(slug.trim())
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo."));
+
+        return DadoObraResposta.resposta(obra);
+    }
+
+    // --- Métodos Utilitários de Higienização e Segurança ---
+
+    String gerarSlug(String titulo) {
+        String semAcentos = Normalizer.normalize(titulo, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+
+        String slug = semAcentos.toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("(^-|-$)", "");
+
+        if (slug.isBlank()) {
+            throw new RegraDeNegocioExcecao(
+                    "O título informado não contém caracteres alfanuméricos válidos para gerar a URL da obra.");
+        }
+
+        return slug;
+    }
+
+    private String limparTextoOpcional(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        return texto.trim();
+    }
+}

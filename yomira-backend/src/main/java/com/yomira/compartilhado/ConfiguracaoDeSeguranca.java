@@ -44,6 +44,13 @@ public class ConfiguracaoDeSeguranca {
                         autorizacao -> autorizacao.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/v1/identidade/usuario").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/api/v1/identidade/usuario/login").permitAll()
+                                // Regras RBCA do módulo de Catálogo
+                                .requestMatchers(HttpMethod.GET, "/api/v1/catalogo/obras", "/api/v1/catalogo/obras/**")
+                                .permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/v1/catalogo/obras")
+                                .hasAnyRole("UPLOADER", "MODERADOR", "ADMINISTRADOR")
+                                .requestMatchers(HttpMethod.PUT, "/api/v1/catalogo/obras/**")
+                                .hasAnyRole("MODERADOR", "ADMINISTRADOR")
                                 .anyRequest()
                                 .authenticated())
                 .addFilterBefore(filtroAutenticacaoJwt, UsernamePasswordAuthenticationFilter.class);

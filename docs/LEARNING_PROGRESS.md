@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 4 — Módulo `identidade` (Cadastro, Login, Geração/Validação de JWT, `FiltroAutenticacaoJwt` e rota protegida `/meuPerfil` concluídos!).
-- **Última Tarefa Concluída:** Implementação completa da autenticação Stateless com JWT (`TokenJwtServico` com HMAC-SHA256 e validação de chave mínima de 32 bytes, `DadosLoginUsuario`, `DadosTokenResposta`, mitigação de *Timing Attack* e *User Enumeration* no `UsuarioServico.autenticar`, `CredenciaisInvalidasExcecao` -> HTTP 401, `FiltroAutenticacaoJwt`, endpoints `POST /api/v1/identidade/usuario/login` e `GET /api/v1/identidade/usuario/meuPerfil` com `@AuthenticationPrincipal`, e testes `TokenServicoTests` + `UsuarioControllerTests`).
-- **Próxima Tarefa:** Iniciar o módulo `catalogo` (modelagem de Obra, Gênero/Autor, migração Flyway `V3` e controle de acesso por papel `@PreAuthorize` para `UPLOADER`/`MODERADOR`/`ADMINISTRADOR`).
+- **Fase Atual:** Fase 5 — Módulo `catalogo` (Implementado! Ajuste final de 1 asserção Unicode `NFD` vs `NFKD` no `gerarSlug` / `ObraControllerTests` para o próximo computador).
+- **Última Tarefa Concluída:** Implementação completa do núcleo do módulo `catalogo` (`TipoObra`, `StatusObra`, migração Flyway `V3__criar_tabela_de_obras.sql`, entidade `Obra` desacoplando upload de capa dos metadados, `ObraRepositorio` package-private com paginação `Pageable`, `DadosCadastroObra`, `DadoObraResposta`, `ObraServico` com sanitização de slug e `@Transactional(readOnly = true)`, `ObraController`, regras RBAC na `ConfiguracaoDeSeguranca`, proteção `max-page-size=50` e `ObraControllerTests`).
+- **Próxima Tarefa:** No outro computador, ajustar o `Normalizer.Form.NFKD` (ou o slug esperado `"solo-leveling-arise-2-temporada"`) no teste `devePermitirQueUploaderCadastreNovaObraEGereSlugSanitizado` em `ObraControllerTests` (4 dos 5 testes já passaram!) e prosseguir com o módulo `catalogo` / upload seguro de capa.
 
 ---
 
@@ -86,6 +86,15 @@
   - `UsuarioServico.java` com cadastro (BCrypt custo 12) e autenticação segura (anti-timing attack).
   - `UsuarioController.java` (`POST /api/v1/identidade/usuario`, `POST /api/v1/identidade/usuario/login` e `GET /api/v1/identidade/usuario/meuPerfil`).
   - `UsuarioRepositorioTests.java`, `UsuarioServicoTests.java`, `TokenServicoTests.java` e `UsuarioControllerTests.java`.
+- **Fase 5 (Em andamento — Módulo `catalogo`):**
+  - `TipoObra.java` (`MANGA`, `MANHWA`, `MANHUA`, `WEBTOON`) e `StatusObra.java` (`EM_LANCAMENTO`, `HIATO`, `FINALIZADA`, `CANCELADA`).
+  - `V3__criar_tabela_de_obras.sql` (tabela `obras` com `uk_obras_slug`, constraints `CHECK` e índice B-Tree `idx_obras_titulo`).
+  - `Obra.java` herdando de `EntidadeBase`, com `atualizarMetadados(...)` e `atualizarCapa(...)` desacoplado da entrada de texto JSON.
+  - `ObraRepositorio.java` (*package-private*) com paginação (`Page<Obra>`, `Pageable`) e buscas por `slug` e `titulo`.
+  - `DadosCadastroObra.java` (sem `urlCapa`, evitando hotlinking/SSRF) e `DadoObraResposta.java`.
+  - `ObraServico.java` com geração/sanitização automática de `slug` e `@Transactional(readOnly = true)` para economia de memória RAM.
+  - `ObraController.java` (`POST`, `PUT /{id}`, `GET` paginado e `GET /{slug}`) + proteção RBAC (`hasAnyRole`) em `ConfiguracaoDeSeguranca.java` e proteção contra *Pagination DoS* (`spring.data.web.pageable.max-page-size=50`).
+  - `ObraControllerTests.java` testando RBAC com `@WithMockUser` (`UPLOADER`, `LEITOR`, `MODERADOR` e Visitante).
 
 ---
 
@@ -124,5 +133,5 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- Iniciar a **Fase 5 — Módulo `catalogo`** (modelagem de `Obra`, `StatusObra`, `Demografia`/`Genero`, migração Flyway `V3`, listagem pública para visitantes e cadastro restrito a `UPLOADER`/`MODERADOR`/`ADMINISTRADOR`).
+- **Ajuste rápido no outro computador (`ObraControllerTests` / `ObraServico.gerarSlug`):** 4 dos 5 testes em `ObraControllerTests` já passaram de primeira (`403` para `LEITOR`, `403` para `UPLOADER` em `PUT` por Segregação de Funções, `200` para `MODERADOR` em `PUT` e `200` para Visitante em `GET`). O único teste que falhou (`devePermitirQueUploaderCadastreNovaObraEGereSlugSanitizado`) gerou `"solo-leveling-arise-2-temporada"` em vez de `"solo-leveling-arise-2a-temporada"` porque o símbolo ordinal `'ª'` só se decompõe em `'a'` com `Normalizer.Form.NFKD` (Decomposição de Compatibilidade) em vez de `NFD`! Basta trocar `Form.NFD` por `Form.NFKD` na linha 92 do `ObraServico.java`.
 - *(Futuro)* Implementar Refresh Token com Redis, discutir privilégios de apoiadores/assinantes e modelagem das entidades de Scans.
