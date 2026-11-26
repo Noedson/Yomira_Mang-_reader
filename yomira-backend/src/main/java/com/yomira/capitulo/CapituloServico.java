@@ -1,0 +1,135 @@
+package com.yomira.capitulo;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.yomira.catalogo.ObraServico;
+import com.yomira.compartilhado.tratamentoDeExcecao.RecursoNaoEncontradoExcecao;
+import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
+
+@Service
+public class CapituloServico {
+
+    private static final int MAXIMO_PAGINAS_POR_CAPITULO = 200;
+    private static final long TAMANHO_MAXIMO_PAGINAS_BYTES = 5L * 1024 * 1024; // 5MB
+    private static final String PREFIXO_CAMINHO_CAPITULOS = "/capitulos/";
+    private final CapituloRepositorio capituloRepositorio;
+    private final ObraServico obraServico;
+
+    public CapituloServico(CapituloRepositorio capituloRepositorio, ObraServico obraServico) {
+        this.capituloRepositorio = capituloRepositorio;
+        this.obraServico = obraServico;
+    }
+
+    @Transactional
+    public DadosCapituloResposta cadastrar(UUID obraId, DadosCadastroCapitulo dados) {
+        if (!obraServico.existeObraPorId(obraId)) {
+            throw new RecursoNaoEncontradoExcecao("Obra não encontrada no catalogo");
+        }
+
+        if (capituloRepositorio.existsByObraIdAndNumero(obraId, dados.numero())) {
+            throw new RegraDeNegocioExcecao("já existe um capitulo cadastrado com esse número para esta obra");
+        }
+
+        String tituloLimpo = (dados.titulo() == null || dados.titulo().isBlank()) ? null : dados.titulo().trim();
+
+        Capitulo novoCapitulo = new Capitulo(obraId, dados.numero(), tituloLimpo, List.of());
+
+        Capitulo capituloSalvo = capituloRepositorio.save(novoCapitulo);
+
+        return DadosCapituloResposta.resposta(capituloSalvo);
+
+    }
+
+    @Transactional
+    public DadosCapituloResposta enviarPaginas(UUID capituloId, List<MultipartFile> arquivisPaginas) {
+        Capitulo capitulo = capituloRepositorio.findById(capituloId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capitulo não Encontrado"));
+
+        if (arquivisPaginas == null || arquivisPaginas.isEmpty()) {
+            throw new RegraDeNegocioExcecao("É necessário enviar pelo menos um arquivo de pagina");
+        }
+
+        if (arquivisPaginas.size() > MAXIMO_PAGINAS_POR_CAPITULO) {
+            throw new RegraDeNegocioExcecao("Um campitulo não pode exceder 200 paginas");
+        }
+
+        List<PaginaCapitulo> processarPaginas = new ArrayList<>(arquivisPaginas.size());
+
+        for (int i = 0; i < arquivisPaginas.size(); i++) {
+            int ordem = i + 1;
+            String urlGerada = validarEGerarUrlPagina(capitulo.getId(), ordem, arquivisPaginas.get(i));
+            processarPaginas.add(new PaginaCapitulo(ordem, urlGerada));
+        }
+
+        capitulo.definirPaginas(processarPaginas);
+        return DadosCapituloResposta.resposta(capitulo);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DadosCapituloResposta> listarPorObra(UUID obraId) {
+        if (!obraServico.existeObraPorId(obraId)) {
+            throw new RegraDeNegocioExcecao("Obra não encontrada no catálogo");
+        }
+
+        return capituloRepositorio.findByObraIdOrderByNumeroAsc(obraId)
+                .stream()
+                .map(DadosCapituloResposta::resposta)
+                .toList();
+
+    }
+
+    @Transactional
+    public DadosCapituloResposta burcarPorId(UUID capituloId) {
+        Capitulo capitulo = capituloRepositorio.findById(capituloId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capitulo não Encontrado"));
+
+        return DadosCapituloResposta.resposta(capitulo);
+    }
+
+    private String validarEGerarUrlPagina(UUID capituloId, int ordem, MultipartFile arquivo) {
+        if (arquivo == null || arquivo.isEmpty()) {
+            throw new RegraDeNegocioExcecao("O arquivo da página " + ordem + " está vazio.");
+        }
+        if (arquivo.getSize() > TAMANHO_MAXIMO_PAGINAS_BYTES) {
+            throw new RegraDeNegocioExcecao("A página " + ordem + " excede o limite de 5 MB.");
+        }
+        String extensao = detectarFormatoPorMagicBytes(ordem, arquivo);
+        return PREFIXO_CAMINHO_CAPITULOS + capituloId + "/pagina-" + ordem + "-" + UUID.randomUUID() + "." + extensao;
+    }
+
+    private String detectarFormatoPorMagicBytes(int ordem, MultipartFile arquivo) {
+        byte[] cabecalho = new byte[12];
+        try (InputStream is = arquivo.getInputStream()) {
+            int lidos = is.read(cabecalho);
+            if (lidos < 12) {
+                throw new RegraDeNegocioExcecao("Arquivo inválido na página " + ordem + ".");
+            }
+        } catch (IOException ex) {
+            throw new RegraDeNegocioExcecao("Erro ao ler o arquivo da página " + ordem + ".");
+        }
+        // PNG: 89 50 4E 47
+        if ((cabecalho[0] & 0xFF) == 0x89 && cabecalho[1] == 0x50 && cabecalho[2] == 0x4E && cabecalho[3] == 0x47) {
+            return "png";
+        }
+        // JPEG: FF D8 FF
+        if ((cabecalho[0] & 0xFF) == 0xFF && (cabecalho[1] & 0xFF) == 0xD8 && (cabecalho[2] & 0xFF) == 0xFF) {
+            return "jpg";
+        }
+        // WebP: RIFF....WEBP
+        if (cabecalho[0] == 'R' && cabecalho[1] == 'I' && cabecalho[2] == 'F' && cabecalho[3] == 'F'
+                && cabecalho[8] == 'W' && cabecalho[9] == 'E' && cabecalho[10] == 'B' && cabecalho[11] == 'P') {
+            return "webp";
+        }
+        throw new RegraDeNegocioExcecao(
+                "Formato não permitido na página " + ordem + ". Apenas imagens reais PNG, JPEG ou WebP são aceitas.");
+    }
+
+}

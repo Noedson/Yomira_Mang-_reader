@@ -1,0 +1,71 @@
+package com.yomira.capitulo;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
+import com.yomira.compartilhado.EntidadeBase;
+
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "capitulos")
+public class Capitulo extends EntidadeBase {
+
+    @Column(name = "obra_id", nullable = false, updatable = false)
+    private UUID obraId;
+
+    @Column(name = "numero", nullable = false, precision = 6, scale = 2)
+    private BigDecimal numero;
+
+    @Column(name = "titulo", length = 150)
+    private String titulo;
+
+    @ElementCollection
+    @CollectionTable(name = "paginas_capitulo", joinColumns = @JoinColumn(name = "capitulo_id"))
+
+    @OrderBy("ordem ASC")
+    private List<PaginaCapitulo> paginas = new ArrayList<>();
+
+    protected Capitulo() {
+    }
+
+    public Capitulo(UUID obraId, BigDecimal numero, String titulo, List<PaginaCapitulo> paginas) {
+        this.obraId = obraId;
+        this.numero = numero;
+        this.titulo = titulo;
+        definirPaginas(paginas);
+    }
+
+    public void definirPaginas(List<PaginaCapitulo> novasPaginas) {
+        this.paginas.clear();
+        if (novasPaginas != null) {
+            this.paginas.addAll(novasPaginas);
+        }
+    }
+
+    public UUID getObraId() {
+        return obraId;
+    }
+
+    public BigDecimal getNumero() {
+        return numero;
+    }
+
+    public String getTitulo() {
+        return titulo;
+    }
+
+    public List<PaginaCapitulo> getPaginas() {
+        return Collections.unmodifiableList(paginas);
+    }
+
+}

@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 5 — Módulo `catalogo` (**100% Concluída!** Obras, Gêneros Dinâmicos Muitos-para-Muitos, Upload Seguro de Capa com Magic Bytes, Paginação, Filtros e RBAC).
-- **Última Tarefa Concluída:** Implementação de Gêneros Dinâmicos (`Genero`, `V4__criar_tabelas_generos_e_obras_generos.sql`, `GeneroRepositorio`, endpoints de gestão/vínculo de gêneros e filtro `?genero=`), Upload Seguro de Capa (`ArmazenamentoCapaServico` validando *Magic Bytes* reais de PNG/JPEG/WebP e prevenindo *Path Traversal* / malware disfarçado), método de integração entre módulos (`existeObraPorId`) e suíte `ObraControllerTests` completa (7 cenários de integração passando).
-- **Próxima Tarefa:** Iniciar a **Fase 6 — Módulo `capitulo`** (Capítulos, Páginas, migração Flyway `V5`, comunicação com `catalogo` via `ObraServico.existeObraPorId` e bloqueio de visitantes não autenticados).
+- **Fase Atual:** Fase 6 — Módulo `capitulo` (Domínio, Migração `V5`, Repositório, DTOs e `CapituloServico` concluídos! Falta apenas `CapituloController`, RBAC em `ConfiguracaoDeSeguranca` e `CapituloControllerTests` na próxima máquina).
+- **Última Tarefa Concluída:** Criação da migração Flyway `V5__criar_tabelas_capitulos_e_paginas.sql`, Value Object `@Embeddable PaginaCapitulo`, entidade `Capitulo` (`NUMERIC(6,2)` / `BigDecimal`), `CapituloRepositorio` (*package-private*), DTOs (`DadosCadastroCapitulo`, `DadosPaginaCapitulo`, `DadosCapituloResposta`) e `CapituloServico` (com validação cruzada `obraServico.existeObraPorId`, inspeção de *Magic Bytes* das páginas e armazenamento de caminho relativo `/capitulos/...` para resiliência Multi-CDN / Failover de S3).
+- **Próxima Tarefa:** Na próxima máquina, criar o `CapituloController.java`, adicionar as regras RBAC de `/api/v1/capitulos/**` na `ConfiguracaoDeSeguranca.java` (bloqueando visitantes no `GET` e exigindo `UPLOADER`/`MODERADOR`/`ADMINISTRADOR` no `POST`/`PUT`) e criar o `CapituloControllerTests.java`.
 
 ---
 
@@ -71,6 +71,15 @@
     - Desacoplamento entre JSON de metadados (`DadosCadastroObra` não aceita `urlCapa` arbitrária, prevenindo *Hotlinking* e *SSRF*) e upload binário (`MultipartFile`).
     - Validação da assinatura binária real (*Magic Numbers* nos primeiros 12 bytes do `InputStream`: PNG `89 50 4E 47`, JPEG `FF D8 FF`, WebP `RIFF...WEBP`), rejeitando scripts ou executáveis maliciosos renomeados para `.png`, e geração de chave com `UUID.randomUUID()` ignorando o `getOriginalFilename()` do cliente (*Path Traversal*).
 
+### Fase 6 — Módulo `capitulo` (Em andamento: Domínio, Persistência e Serviço)
+19. **Modelagem de Capítulos (`NUMERIC(6,2)`) e Páginas como Value Object (`@Embeddable`):**
+    - Uso de `NUMERIC(6,2)` (`BigDecimal` no Java) para o número do capítulo, suportando capítulos inteiros (`1`) e fracionários (`10.5`) com precisão decimal exata.
+    - Desacoplamento entre módulos mantendo apenas `UUID obraId` em `Capitulo` e consultando `obraServico.existeObraPorId(obraId)` no `CapituloServico`.
+    - Uso de `@Embeddable PaginaCapitulo` e `@ElementCollection` com `@OrderBy("ordem ASC")` e chave primária composta `(capitulo_id, ordem)`.
+20. **Resiliência de Armazenamento (*Multi-CDN & Failover*) e Upload de Páginas:**
+    - Desacoplamento entre criação dos metadados do capítulo (`DadosCadastroCapitulo`: apenas `numero` e `titulo`) e upload dos arquivos das páginas (`List<MultipartFile>`), onde o backend numera a `ordem` (`1, 2, 3...`) e valida os *Magic Bytes* de cada página.
+    - Armazenamento apenas do **caminho relativo** (`/capitulos/{capituloId}/pagina-{ordem}-{uuid}.{ext}`) no banco em vez de chumbar o domínio `https://...` do S3/CDN, permitindo *failover* imediato para outro servidor de imagens no frontend/gateway caso o servidor principal caia.
+
 ---
 
 ## 🛠️ O que foi Implementado
@@ -107,6 +116,12 @@
   - `ObraServico.java` com geração/sanitização `NFKD` de `slug`, gestão de gêneros, upload de capa e `existeObraPorId(UUID)`.
   - `ObraController.java` (`POST`, `PUT /{id}`, `GET` com filtro de título/gênero, `GET /{slug}`, `POST /generos`, `GET /generos`, `PUT /{id}/generos` e `PATCH /{id}/capa`) + regras RBAC em `ConfiguracaoDeSeguranca.java`.
   - `ObraControllerTests.java` (7 testes de integração cobrindo RBAC, slugs `NFKD`, gêneros dinâmicos e inspeção de *Magic Bytes* contra arquivos maliciosos).
+- **Fase 6 (Em andamento — Módulo `capitulo`):**
+  - `V5__criar_tabelas_capitulos_e_paginas.sql` (tabelas `capitulos` e `paginas_capitulo` com constraints e índice composto `idx_capitulos_obra_numero`).
+  - `PaginaCapitulo.java` (`@Embeddable`) e `Capitulo.java` (`@Entity` com `@ElementCollection` e `@OrderBy("ordem ASC")`).
+  - `CapituloRepositorio.java` (*package-private*).
+  - `DadosCadastroCapitulo.java`, `DadosPaginaCapitulo.java` e `DadosCapituloResposta.java`.
+  - `CapituloServico.java` (comunicação com `ObraServico.existeObraPorId`, upload ordenado de páginas com validação de *Magic Bytes* e caminho relativo `/capitulos/...`).
 
 ---
 
@@ -161,5 +176,9 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- Iniciar a **Fase 6 — Módulo `capitulo`** (modelagem de `Capitulo` e `PaginaCapitulo`, migração Flyway `V5`, validação cruzada com `ObraServico.existeObraPorId` e proteção exigindo usuário autenticado para leitura).
-- *(Futuro)* Implementar Refresh Token com Redis, discutir privilégios de apoiadores/assinantes e modelagem das entidades de Scans.
+- **Continuar na próxima máquina (Fase 6 — Fechamento do Módulo `capitulo`):**
+  1. Em `CapituloServico.java`: na linha 79 (`listarPorObra`), trocar `RegraDeNegocioExcecao` por `RecursoNaoEncontradoExcecao` (404), e na linha 90 renomear `burcarPorId` para `buscarPorId` com `@Transactional(readOnly = true)`.
+  2. Criar o `CapituloController.java` (`POST /api/v1/capitulos/obras/{obraId}`, `PUT /api/v1/capitulos/{capituloId}/paginas`, `GET /api/v1/capitulos/obras/{obraId}` e `GET /api/v1/capitulos/{capituloId}`).
+  3. Adicionar as regras RBAC de `/api/v1/capitulos/**` na `ConfiguracaoDeSeguranca.java` (bloqueando visitantes não autenticados no `GET` e restringindo `POST`/`PUT` a `UPLOADER`, `MODERADOR` e `ADMINISTRADOR`).
+  4. Criar e rodar `CapituloControllerTests.java`.
+- *(Futuro)* Implementar Módulo `leitura` (histórico e progresso), Refresh Token com Redis, discutir privilégios de apoiadores/assinantes e modelagem das entidades de Scans.
