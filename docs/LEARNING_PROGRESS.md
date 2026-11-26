@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 6 — Módulo `capitulo` (Domínio, Migração `V5`, Repositório, DTOs, `CapituloServico`, `CapituloController` e regras RBAC em `ConfiguracaoDeSeguranca` concluídos! Falta apenas corrigir 2 linhas de rota no `CapituloController` e criar o `CapituloControllerTests` na próxima máquina).
-- **Última Tarefa Concluída:** Criação do `CapituloController.java` (`POST /obras/{obraId}`, `PUT /{capituloId}/paginas`, `GET /obras/{obraId}` e `GET /{capituloId}`) e adição das regras RBAC de `/api/v1/capitulos/**` na `ConfiguracaoDeSeguranca.java`.
-- **Próxima Tarefa:** Na próxima máquina, ajustar as linhas 40 e 62 do `CapituloController.java` (`.path("/api/v1/capitulos/{id}")` e `@GetMapping("/{capituloId}")`) e criar/executar o `CapituloControllerTests.java`.
+- **Fase Atual:** Fase 6 — Módulo `capitulo` (**100% Concluída!** Capítulos com ordenação `NUMERIC(6,2)`, Páginas `@Embeddable` com inspeção de *Magic Bytes*, caminhos relativos Multi-CDN, bloqueio de visitantes não autenticados e suíte `CapituloControllerTests` verde!).
+- **Última Tarefa Concluída:** Ajustes de rota no `CapituloController`, implementação e execução de `CapituloControllerTests.java` (validando `403` para visitante, `403` para leitor em `POST`, upload de páginas PNG reais vs rejeição `422` de arquivo malicioso e ordenação numérica `1` -> `1.5` -> `2`).
+- **Próxima Tarefa:** Iniciar a **Fase 7 — Módulo `leitura`** (Histórico de leitura e Progresso por página/capítulo do usuário logado, prevenindo IDOR com `@AuthenticationPrincipal`).
 
 ---
 
@@ -116,13 +116,14 @@
   - `ObraServico.java` com geração/sanitização `NFKD` de `slug`, gestão de gêneros, upload de capa e `existeObraPorId(UUID)`.
   - `ObraController.java` (`POST`, `PUT /{id}`, `GET` com filtro de título/gênero, `GET /{slug}`, `POST /generos`, `GET /generos`, `PUT /{id}/generos` e `PATCH /{id}/capa`) + regras RBAC em `ConfiguracaoDeSeguranca.java`.
   - `ObraControllerTests.java` (7 testes de integração cobrindo RBAC, slugs `NFKD`, gêneros dinâmicos e inspeção de *Magic Bytes* contra arquivos maliciosos).
-- **Fase 6 (Em andamento — Módulo `capitulo`):**
+- **Fase 6 (Concluída — Módulo `capitulo`):**
   - `V5__criar_tabelas_capitulos_e_paginas.sql` (tabelas `capitulos` e `paginas_capitulo` com constraints e índice composto `idx_capitulos_obra_numero`).
   - `PaginaCapitulo.java` (`@Embeddable`) e `Capitulo.java` (`@Entity` com `@ElementCollection` e `@OrderBy("ordem ASC")`).
   - `CapituloRepositorio.java` (*package-private*).
   - `DadosCadastroCapitulo.java`, `DadosPaginaCapitulo.java` e `DadosCapituloResposta.java`.
   - `CapituloServico.java` (comunicação com `ObraServico.existeObraPorId`, upload ordenado de páginas com validação de *Magic Bytes* e caminho relativo `/capitulos/...`).
   - `CapituloController.java` + regras RBAC de `/api/v1/capitulos/**` em `ConfiguracaoDeSeguranca.java`.
+  - `CapituloControllerTests.java` (4 testes de integração cobrindo bloqueio de visitante, RBAC de publicação, upload multiparte com *Magic Bytes* e ordenação decimal `1`, `1.5`, `2`).
 
 ---
 
@@ -177,8 +178,5 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- **Continuar na próxima máquina (Fase 6 — Fechamento do Módulo `capitulo`):**
-  1. Em `CapituloController.java`: na linha 40 ajustar `.path("/api/v1/capitulos{id}")` para `.path("/api/v1/capitulos/{id}")`, e na linha 62 ajustar `@GetMapping("/{capitulo/")` para `@GetMapping("/{capituloId}")`.
-  2. (Opcional) Em `CapituloServico.java` linha 90 e `CapituloController.java` linha 65: renomear `burcarPorId` para `buscarPorId`.
-  3. Criar e executar `CapituloControllerTests.java` em `src/test/java/com/yomira/capitulo/` validando o bloqueio de visitantes, RBAC de publicação, upload de páginas com *Magic Bytes* e ordenação numérica (`1`, `1.5`, `2`).
-- *(Futuro)* Implementar Módulo `leitura` (histórico e progresso), Refresh Token com Redis, discutir privilégios de apoiadores/assinantes e modelagem das entidades de Scans.
+- Iniciar a **Fase 7 — Módulo `leitura`** (Histórico de leitura e marcação automática/manual da última página e capítulo lidos pelo usuário autenticado).
+- *(Futuro)* Implementar Módulos `biblioteca` (favoritos e listas), `comentarios`, `notificacoes`, `administracao`, Refresh Token com Redis, privilégios de apoiadores/assinantes e modelagem de Scans.

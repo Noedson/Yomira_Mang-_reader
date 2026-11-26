@@ -37,7 +37,7 @@ public class CapituloController {
         DadosCapituloResposta resposta = capituloServico.cadastrar(obraId, dados);
 
         URI uri = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/api/v1/capitulos{id}")
+                .path("/api/v1/capitulos/{id}")
                 .buildAndExpand(resposta.id())
                 .toUri();
 
@@ -59,10 +59,10 @@ public class CapituloController {
         return ResponseEntity.ok(capituloServico.listarPorObra(obraId));
     }
 
-    @GetMapping("/{capitulo/")
+    @GetMapping("/{capituloId}")
     public ResponseEntity<DadosCapituloResposta> buscarPorId(
             @PathVariable UUID capituloId) {
-        return ResponseEntity.ok(capituloServico.burcarPorId(capituloId));
+        return ResponseEntity.ok(capituloServico.buscarPorId(capituloId));
     }
 
 }

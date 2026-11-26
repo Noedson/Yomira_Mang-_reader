@@ -87,7 +87,7 @@ public class CapituloServico {
     }
 
     @Transactional(readOnly = true)
-    public DadosCapituloResposta burcarPorId(UUID capituloId) {
+    public DadosCapituloResposta buscarPorId(UUID capituloId) {
         Capitulo capitulo = capituloRepositorio.findById(capituloId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capitulo não Encontrado"));
 
