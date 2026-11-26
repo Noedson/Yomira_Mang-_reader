@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 7 — Módulo `leitura` (Em andamento: Migração `V6`, Entidade `ProgressoLeitura`, Repositório, DTOs, `LeituraServico` e `LeituraController` implementados! Faltam 3 pequenos ajustes na `V6` antes de rodar o Flyway e criar o `LeituraControllerTests`).
-- **Última Tarefa Concluída:** Conclusão de 100% da Fase 6 (`CapituloControllerTests` verde) e implementação da estrutura completa do módulo `leitura` (`V6__criar_tabela_progresso_leitura.sql`, `ProgressoLeitura`, `ProgressoLeituroRepositorio`, `DadosRegistroProgresso`, `DadosProgressoResposta`, `LeituraServico` e `LeituraController` blindado contra IDOR via `@AuthenticationPrincipal`).
-- **Próxima Tarefa:** Ao retomar mais tarde, corrigir os 3 detalhes da migração `V6__criar_tabela_progresso_leitura.sql` (vírgula na linha 9, `REFERENCES usuarios` na linha 18 e `REFERENCES capitulos` na linha 20), criar `LeituraControllerTests.java` e rodar `.\mvnw.cmd test`.
+- **Fase Atual:** Fase 7 — Módulo `leitura` (**100% Concluída!** Migração `V6`, Progresso de Leitura com *Upsert* por usuário+obra, cálculo automático de conclusão de capítulo, blindagem anti-IDOR e suíte `LeituraControllerTests` verde!).
+- **Última Tarefa Concluída:** Aplicação da migração `V6__criar_tabela_progresso_leitura.sql` e validação completa de `LeituraControllerTests.java` (`Tests run: 2, Failures: 0, Errors: 0`).
+- **Próxima Tarefa:** Iniciar a **Fase 8 — Módulo `biblioteca`** (Estante do Leitor: Favoritos e Status na Biblioteca `LENDO`, `PLANEJO_LER`, `CONCLUIDO`, `PAUSADO`, `ABANDONADO`, migração Flyway `V7`).
 
 ---
 
@@ -80,6 +80,12 @@
     - Desacoplamento entre criação dos metadados do capítulo (`DadosCadastroCapitulo`: apenas `numero` e `titulo`) e upload dos arquivos das páginas (`List<MultipartFile>`), onde o backend numera a `ordem` (`1, 2, 3...`) e valida os *Magic Bytes* de cada página.
     - Armazenamento apenas do **caminho relativo** (`/capitulos/{capituloId}/pagina-{ordem}-{uuid}.{ext}`) no banco em vez de chumbar o domínio `https://...` do S3/CDN, permitindo *failover* imediato para outro servidor de imagens no frontend/gateway caso o servidor principal caia.
 
+### Fase 7 — Módulo `leitura` (Histórico, Progresso *Upsert* e Prevenção de IDOR)
+21. **Padrão *Upsert* por `(usuario_id, obra_id)` e Integridade Entre Módulos:**
+    - Em vez de inserir um registro novo a cada virada de página, utilizamos `UNIQUE (usuario_id, obra_id)` na tabela `progresso_leitura` (`V6`), atualizando o marcador existente e ordenando o histórico por `atualizado_em DESC` (com índice composto `idx_progressos_usuarui_atualizado`).
+    - Comunicação desacoplada com `CapituloServico.buscarPorId(capituloId)` para descobrir automaticamente o `obraId`, barrar páginas maiores que o total do capítulo (`422`) e marcar `concluido = true` ao atingir a última página.
+    - Isolamento total entre leitores contra **IDOR** extraindo o `usuarioId` exclusivamente do `@AuthenticationPrincipal Usuario` autenticado via JWT.
+
 ---
 
 ## 🛠️ O que foi Implementado
@@ -124,13 +130,14 @@
   - `CapituloServico.java` (comunicação com `ObraServico.existeObraPorId`, upload ordenado de páginas com validação de *Magic Bytes* e caminho relativo `/capitulos/...`).
   - `CapituloController.java` + regras RBAC de `/api/v1/capitulos/**` em `ConfiguracaoDeSeguranca.java`.
   - `CapituloControllerTests.java` (4 testes de integração cobrindo bloqueio de visitante, RBAC de publicação, upload multiparte com *Magic Bytes* e ordenação decimal `1`, `1.5`, `2`).
-- **Fase 7 (Em andamento — Módulo `leitura`):**
+- **Fase 7 (Concluída — Módulo `leitura`):**
   - `V6__criar_tabela_progresso_leitura.sql` (tabela `progresso_leitura` com `uk_progressos_usuario_obra` e índice `idx_progressos_usuarui_atualizado`).
   - `ProgressoLeitura.java` herdando de `EntidadeBase` com `atualizarProgresso(...)`.
   - `ProgressoLeituroRepositorio.java` com busca por `(usuarioId, obraId)` e histórico ordenado por `atualizadoEm DESC`.
   - `DadosRegistroProgresso.java` e `DadosProgressoResposta.java`.
   - `LeituraServico.java` (comunicação com `CapituloServico.buscarPorId`, validação de limite de páginas, *Upsert* por usuário+obra e marcação automática de `concluido`).
   - `LeituraController.java` (`PUT /api/v1/leitura/progresso`, `GET /historico` e `GET /obras/{obraId}` usando `@AuthenticationPrincipal Usuario` contra IDOR).
+  - `LeituraControllerTests.java` (2 testes completos de fluxo validando *Upsert*, conclusão na última página, erro 422 para página inválida e isolamento anti-IDOR entre usuários).
 
 ---
 
@@ -185,11 +192,5 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- **Ao retomar mais tarde (Fechamento da Fase 7 — Módulo `leitura`):**
-  1. **IMPORTANTE antes de rodar `.\mvnw.cmd test`:** Em `V6__criar_tabela_progresso_leitura.sql`, corrigir 3 linhas para o Flyway não falhar:
-     - Linha 9: adicionar vírgula `,` no final de `atualizado_em TIMESTAMPTZ NOT NULL,`.
-     - Linha 18: trocar `REFERENCES usuario (id)` por `REFERENCES usuarios (id)` (no plural).
-     - Linha 20: trocar `REFERENCES capitulo(id)` por `REFERENCES capitulos(id)` (no plural).
-  2. Em `ProgressoLeituroRepositorio.java` (linha 9): remover `public` para manter visibilidade *package-private*.
-  3. Criar `LeituraControllerTests.java` em `src/test/java/com/yomira/leitura/` e validar com `.\mvnw.cmd test`.
-- *(Futuro)* Implementar Módulos `biblioteca` (favoritos e listas), `comentarios`, `notificacoes`, `administracao`, Refresh Token com Redis, privilégios de apoiadores/assinantes e modelagem de Scans.
+- Iniciar a **Fase 8 — Módulo `biblioteca`** (Favoritos e Estante Pessoal do Leitor — migração Flyway `V7`).
+- *(Futuro)* Implementar Módulos `comentarios`, `notificacoes`, `administracao`, Refresh Token com Redis, privilégios de apoiadores/assinantes e modelagem de Scans.
