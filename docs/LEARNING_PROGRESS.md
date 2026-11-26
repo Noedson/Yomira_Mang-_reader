@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 6 — Módulo `capitulo` (**100% Concluída!** Capítulos com ordenação `NUMERIC(6,2)`, Páginas `@Embeddable` com inspeção de *Magic Bytes*, caminhos relativos Multi-CDN, bloqueio de visitantes não autenticados e suíte `CapituloControllerTests` verde!).
-- **Última Tarefa Concluída:** Ajustes de rota no `CapituloController`, implementação e execução de `CapituloControllerTests.java` (validando `403` para visitante, `403` para leitor em `POST`, upload de páginas PNG reais vs rejeição `422` de arquivo malicioso e ordenação numérica `1` -> `1.5` -> `2`).
-- **Próxima Tarefa:** Iniciar a **Fase 7 — Módulo `leitura`** (Histórico de leitura e Progresso por página/capítulo do usuário logado, prevenindo IDOR com `@AuthenticationPrincipal`).
+- **Fase Atual:** Fase 7 — Módulo `leitura` (Em andamento: Migração `V6`, Entidade `ProgressoLeitura`, Repositório, DTOs, `LeituraServico` e `LeituraController` implementados! Faltam 3 pequenos ajustes na `V6` antes de rodar o Flyway e criar o `LeituraControllerTests`).
+- **Última Tarefa Concluída:** Conclusão de 100% da Fase 6 (`CapituloControllerTests` verde) e implementação da estrutura completa do módulo `leitura` (`V6__criar_tabela_progresso_leitura.sql`, `ProgressoLeitura`, `ProgressoLeituroRepositorio`, `DadosRegistroProgresso`, `DadosProgressoResposta`, `LeituraServico` e `LeituraController` blindado contra IDOR via `@AuthenticationPrincipal`).
+- **Próxima Tarefa:** Ao retomar mais tarde, corrigir os 3 detalhes da migração `V6__criar_tabela_progresso_leitura.sql` (vírgula na linha 9, `REFERENCES usuarios` na linha 18 e `REFERENCES capitulos` na linha 20), criar `LeituraControllerTests.java` e rodar `.\mvnw.cmd test`.
 
 ---
 
@@ -124,6 +124,13 @@
   - `CapituloServico.java` (comunicação com `ObraServico.existeObraPorId`, upload ordenado de páginas com validação de *Magic Bytes* e caminho relativo `/capitulos/...`).
   - `CapituloController.java` + regras RBAC de `/api/v1/capitulos/**` em `ConfiguracaoDeSeguranca.java`.
   - `CapituloControllerTests.java` (4 testes de integração cobrindo bloqueio de visitante, RBAC de publicação, upload multiparte com *Magic Bytes* e ordenação decimal `1`, `1.5`, `2`).
+- **Fase 7 (Em andamento — Módulo `leitura`):**
+  - `V6__criar_tabela_progresso_leitura.sql` (tabela `progresso_leitura` com `uk_progressos_usuario_obra` e índice `idx_progressos_usuarui_atualizado`).
+  - `ProgressoLeitura.java` herdando de `EntidadeBase` com `atualizarProgresso(...)`.
+  - `ProgressoLeituroRepositorio.java` com busca por `(usuarioId, obraId)` e histórico ordenado por `atualizadoEm DESC`.
+  - `DadosRegistroProgresso.java` e `DadosProgressoResposta.java`.
+  - `LeituraServico.java` (comunicação com `CapituloServico.buscarPorId`, validação de limite de páginas, *Upsert* por usuário+obra e marcação automática de `concluido`).
+  - `LeituraController.java` (`PUT /api/v1/leitura/progresso`, `GET /historico` e `GET /obras/{obraId}` usando `@AuthenticationPrincipal Usuario` contra IDOR).
 
 ---
 
@@ -178,5 +185,11 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- Iniciar a **Fase 7 — Módulo `leitura`** (Histórico de leitura e marcação automática/manual da última página e capítulo lidos pelo usuário autenticado).
+- **Ao retomar mais tarde (Fechamento da Fase 7 — Módulo `leitura`):**
+  1. **IMPORTANTE antes de rodar `.\mvnw.cmd test`:** Em `V6__criar_tabela_progresso_leitura.sql`, corrigir 3 linhas para o Flyway não falhar:
+     - Linha 9: adicionar vírgula `,` no final de `atualizado_em TIMESTAMPTZ NOT NULL,`.
+     - Linha 18: trocar `REFERENCES usuario (id)` por `REFERENCES usuarios (id)` (no plural).
+     - Linha 20: trocar `REFERENCES capitulo(id)` por `REFERENCES capitulos(id)` (no plural).
+  2. Em `ProgressoLeituroRepositorio.java` (linha 9): remover `public` para manter visibilidade *package-private*.
+  3. Criar `LeituraControllerTests.java` em `src/test/java/com/yomira/leitura/` e validar com `.\mvnw.cmd test`.
 - *(Futuro)* Implementar Módulos `biblioteca` (favoritos e listas), `comentarios`, `notificacoes`, `administracao`, Refresh Token com Redis, privilégios de apoiadores/assinantes e modelagem de Scans.
