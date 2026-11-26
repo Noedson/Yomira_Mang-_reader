@@ -76,7 +76,7 @@ public class CapituloServico {
     @Transactional(readOnly = true)
     public List<DadosCapituloResposta> listarPorObra(UUID obraId) {
         if (!obraServico.existeObraPorId(obraId)) {
-            throw new RegraDeNegocioExcecao("Obra não encontrada no catálogo");
+            throw new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo");
         }
 
         return capituloRepositorio.findByObraIdOrderByNumeroAsc(obraId)
@@ -86,7 +86,7 @@ public class CapituloServico {
 
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public DadosCapituloResposta burcarPorId(UUID capituloId) {
         Capitulo capitulo = capituloRepositorio.findById(capituloId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capitulo não Encontrado"));

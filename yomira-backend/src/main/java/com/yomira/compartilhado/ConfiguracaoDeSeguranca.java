@@ -57,6 +57,12 @@ public class ConfiguracaoDeSeguranca {
                                 .hasAnyRole("UPLOADER", "MODERADOR", "ADMINISTRADOR")
                                 .requestMatchers(HttpMethod.PUT, "/api/v1/catalogo/obras/**")
                                 .hasAnyRole("MODERADOR", "ADMINISTRADOR")
+                                // Regras RBCA do Módulo de Capitulos (Leitura GET exige Atenticação por Padrão
+                                // via AnyRequest)
+                                .requestMatchers(HttpMethod.POST, "/api/v1/capitulos/**")
+                                .hasAnyRole("UPLOADER", "MODERADOR", "ADMINISTRADOR")
+                                .requestMatchers(HttpMethod.PUT, "/api/v1/capitulos/**")
+                                .hasAnyRole("UPLOADER", "MODERADOR", "ADMINISTRADOR")
                                 .anyRequest()
                                 .authenticated())
                 .addFilterBefore(filtroAutenticacaoJwt, UsernamePasswordAuthenticationFilter.class);

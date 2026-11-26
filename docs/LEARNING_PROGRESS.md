@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 6 — Módulo `capitulo` (Domínio, Migração `V5`, Repositório, DTOs e `CapituloServico` concluídos! Falta apenas `CapituloController`, RBAC em `ConfiguracaoDeSeguranca` e `CapituloControllerTests` na próxima máquina).
-- **Última Tarefa Concluída:** Criação da migração Flyway `V5__criar_tabelas_capitulos_e_paginas.sql`, Value Object `@Embeddable PaginaCapitulo`, entidade `Capitulo` (`NUMERIC(6,2)` / `BigDecimal`), `CapituloRepositorio` (*package-private*), DTOs (`DadosCadastroCapitulo`, `DadosPaginaCapitulo`, `DadosCapituloResposta`) e `CapituloServico` (com validação cruzada `obraServico.existeObraPorId`, inspeção de *Magic Bytes* das páginas e armazenamento de caminho relativo `/capitulos/...` para resiliência Multi-CDN / Failover de S3).
-- **Próxima Tarefa:** Na próxima máquina, criar o `CapituloController.java`, adicionar as regras RBAC de `/api/v1/capitulos/**` na `ConfiguracaoDeSeguranca.java` (bloqueando visitantes no `GET` e exigindo `UPLOADER`/`MODERADOR`/`ADMINISTRADOR` no `POST`/`PUT`) e criar o `CapituloControllerTests.java`.
+- **Fase Atual:** Fase 6 — Módulo `capitulo` (Domínio, Migração `V5`, Repositório, DTOs, `CapituloServico`, `CapituloController` e regras RBAC em `ConfiguracaoDeSeguranca` concluídos! Falta apenas corrigir 2 linhas de rota no `CapituloController` e criar o `CapituloControllerTests` na próxima máquina).
+- **Última Tarefa Concluída:** Criação do `CapituloController.java` (`POST /obras/{obraId}`, `PUT /{capituloId}/paginas`, `GET /obras/{obraId}` e `GET /{capituloId}`) e adição das regras RBAC de `/api/v1/capitulos/**` na `ConfiguracaoDeSeguranca.java`.
+- **Próxima Tarefa:** Na próxima máquina, ajustar as linhas 40 e 62 do `CapituloController.java` (`.path("/api/v1/capitulos/{id}")` e `@GetMapping("/{capituloId}")`) e criar/executar o `CapituloControllerTests.java`.
 
 ---
 
@@ -122,6 +122,7 @@
   - `CapituloRepositorio.java` (*package-private*).
   - `DadosCadastroCapitulo.java`, `DadosPaginaCapitulo.java` e `DadosCapituloResposta.java`.
   - `CapituloServico.java` (comunicação com `ObraServico.existeObraPorId`, upload ordenado de páginas com validação de *Magic Bytes* e caminho relativo `/capitulos/...`).
+  - `CapituloController.java` + regras RBAC de `/api/v1/capitulos/**` em `ConfiguracaoDeSeguranca.java`.
 
 ---
 
@@ -177,8 +178,7 @@
 
 ## ⚠️ Problemas ou Pendências
 - **Continuar na próxima máquina (Fase 6 — Fechamento do Módulo `capitulo`):**
-  1. Em `CapituloServico.java`: na linha 79 (`listarPorObra`), trocar `RegraDeNegocioExcecao` por `RecursoNaoEncontradoExcecao` (404), e na linha 90 renomear `burcarPorId` para `buscarPorId` com `@Transactional(readOnly = true)`.
-  2. Criar o `CapituloController.java` (`POST /api/v1/capitulos/obras/{obraId}`, `PUT /api/v1/capitulos/{capituloId}/paginas`, `GET /api/v1/capitulos/obras/{obraId}` e `GET /api/v1/capitulos/{capituloId}`).
-  3. Adicionar as regras RBAC de `/api/v1/capitulos/**` na `ConfiguracaoDeSeguranca.java` (bloqueando visitantes não autenticados no `GET` e restringindo `POST`/`PUT` a `UPLOADER`, `MODERADOR` e `ADMINISTRADOR`).
-  4. Criar e rodar `CapituloControllerTests.java`.
+  1. Em `CapituloController.java`: na linha 40 ajustar `.path("/api/v1/capitulos{id}")` para `.path("/api/v1/capitulos/{id}")`, e na linha 62 ajustar `@GetMapping("/{capitulo/")` para `@GetMapping("/{capituloId}")`.
+  2. (Opcional) Em `CapituloServico.java` linha 90 e `CapituloController.java` linha 65: renomear `burcarPorId` para `buscarPorId`.
+  3. Criar e executar `CapituloControllerTests.java` em `src/test/java/com/yomira/capitulo/` validando o bloqueio de visitantes, RBAC de publicação, upload de páginas com *Magic Bytes* e ordenação numérica (`1`, `1.5`, `2`).
 - *(Futuro)* Implementar Módulo `leitura` (histórico e progresso), Refresh Token com Redis, discutir privilégios de apoiadores/assinantes e modelagem das entidades de Scans.
