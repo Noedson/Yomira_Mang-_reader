@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 8 — Módulo `biblioteca` (**100% Concluída!** Migração `V7`, Estante Pessoal com `StatusBiblioteca`, Favoritos, Filtros, Remoção `204 No Content` e `BibliotecaControllerTests` verde!).
-- **Última Tarefa Concluída:** Implementação completa e validação de `BibliotecaControllerTests.java` (`Tests run: 1, Failures: 0, Errors: 0`) cobrindo adição, *Upsert* de status/favorito, filtro `apenasFavorito=true` e remoção `DELETE`.
-- **Próxima Tarefa:** Iniciar a **Fase 9 — Módulo `comentarios`** (Comentários e Avaliações em Obras/Capítulos com sanitização contra XSS, edição/exclusão restrita ao próprio autor ou `MODERADOR`/`ADMINISTRADOR`, migração Flyway `V8`).
+- **Fase Atual:** Fase 9 — Módulo `comentarios` (**100% Concluída!** Migração `V8` com tabelas `comentarios` e `historico_edicoes_comentario`, sanitização anti-XSS com `HtmlUtils.htmlEscape`, edição parcial de texto/nota com histórico imutável, *Soft Delete* (`deletado = true`) com visão diferenciada por autoridade `LEITOR` vs `MODERADOR`/`ADMINISTRADOR`, e `ComentarioControllerTests` verde!).
+- **Última Tarefa Concluída:** Implementação e validação completa do módulo `comentarios` (`V8__criar_tabrla_comentarios.sql`, `HistoricoEdicaoComentario`, `Comentario`, `ComentarioRepositorio`, `DadosCadastroComentario`, `DadosHistoricoResposta`, `DadosComentarioResposta`, `ComentarioServico`, `ComentarioController` e `ComentarioControllerTests` — `BUILD SUCCESS`).
+- **Próxima Tarefa:** Iniciar os módulos finais do Monólito Modular (`notificacoes` e `administracao` — moderação, suspensão de contas, trilha de auditoria e painel administrativo) ou Refresh Token com Redis.
 
 ---
 
@@ -91,6 +91,14 @@
     - Em vez de tabelas separadas para "Favoritos" e "Listas de Status", unificamos na tabela `itens_biblioteca` (`V7`) com `UNIQUE (usuario_id, obra_id)`, permitindo que uma obra esteja simultaneamente em um estado de leitura (`LENDO`, `PLANEJO_LER`, `CONCLUIDO`, `PAUSADO`, `ABANDONADO`) e marcada ou não como favorita (`favorito = true/false`).
     - Uso de `204 No Content` (`ResponseEntity.noContent().build()`) para remoção semântica REST (`DELETE /api/v1/bibliotecas/obras/{obraId}`).
 
+### Fase 9 — Módulo `comentarios` (Anti-XSS, Edição Parcial, Histórico de Edições e *Soft Delete*)
+23. **Mitigação de *Stored XSS* e *Double-Edit Bypass* (`HistoricoEdicaoComentario` & `V8`):**
+    - Sanitização de HTML no backend com `HtmlUtils.htmlEscape` neutralizando tags `<script>` em `&lt;script&gt;` enquanto preserva códigos de figurinhas (`:pochita-feliz:`).
+    - Suporte a **Edição Parcial** (editar somente a nota, somente o texto, ou ambos) empilhando cada versão anterior na tabela filha `historico_edicoes_comentario` (`@ElementCollection` ordenada por `editadoEm ASC`), impedindo que um usuário apague rastros de ofensas editando o comentário múltiplas vezes.
+24. ***Soft Delete* Forense e Visão Sensível ao Papel na Mesma Rota (`GET /obras/{obraId}`):**
+    - Em vez de `DELETE` físico no banco que destruiria evidências para a moderação, `DELETE /api/v1/comentarios/{id}` aplica `deletado = true` (*Soft Delete*), permitido apenas ao próprio autor ou a `MODERADOR`/`ADMINISTRADOR`.
+    - Na rota `GET /api/v1/comentarios/obras/{obraId}`, o backend inspeciona a autoridade do `@AuthenticationPrincipal Usuario`: para `LEITOR`/`UPLOADER` retorna apenas comentários ativos (`deletado = false`) sem histórico interno; para `MODERADOR`/`ADMINISTRADOR` retorna todos os comentários (incluindo `deletado = true`) e a linha do tempo completa do `historicoEdicoes`.
+
 ---
 
 ## 🛠️ O que foi Implementado
@@ -150,6 +158,13 @@
   - `DadosAtualizacaoBiblioteca.java` e `DadosItemBibliotecaResposta.java`.
   - `BibliotecaServico.java` e `BibliotecaController.java` (`PUT /api/v1/bibliotecas/obras/{obraId}`, `GET /api/v1/bibliotecas` com filtros `status` e `apenasFavorito`, e `DELETE /api/v1/bibliotecas/obras/{obraId}`).
   - `BibliotecaControllerTests.java` (teste ponta a ponta validando adição, atualização, filtro de favoritos e remoção `204`).
+- **Fase 9 (Concluída — Módulo `comentarios`):**
+  - `V8__criar_tabrla_comentarios.sql` (tabelas `comentarios` e `historico_edicoes_comentario` com `chk_comentarios_nota` 1..5 e índices).
+  - `HistoricoEdicaoComentario.java` (`@Embeddable`) e `Comentario.java` (`@Entity` com `editar(...)` empilhando histórico e `marcarComoDeletado()`).
+  - `ComentarioRepositorio.java` (*package-private*).
+  - `DadosCadastroComentario.java`, `DadosHistoricoResposta.java` e `DadosComentarioResposta.java` (`respostaPublica` vs `respostaAuditoriaModeracao`).
+  - `ComentarioServico.java` (sanitização `HtmlUtils.htmlEscape`, edição parcial, anti-IDOR e *Soft Delete*).
+  - `ComentarioController.java` e `ComentarioControllerTests.java` (`BUILD SUCCESS`).
 
 ---
 
@@ -204,5 +219,5 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- Iniciar a **Fase 9 — Módulo `comentarios`** (Comentários e Avaliações em Obras/Capítulos com proteção contra XSS e controle de autoria/moderação — migração Flyway `V8`).
-- *(Futuro)* Implementar Módulos `notificacoes`, `administracao`, Refresh Token com Redis, privilégios de apoiadores/assinantes e modelagem de Scans.
+- Iniciar os próximos módulos do Monólito Modular (`notificacoes` e `administracao` — moderação de usuários/obras, suspensão de contas e trilha de auditoria administrativa — migração Flyway `V9`).
+- *(Futuro)* Implementar Refresh Token com Redis, privilégios de apoiadores/assinantes e modelagem de Scans.
