@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 7 — Módulo `leitura` (**100% Concluída!** Migração `V6`, Progresso de Leitura com *Upsert* por usuário+obra, cálculo automático de conclusão de capítulo, blindagem anti-IDOR e suíte `LeituraControllerTests` verde!).
-- **Última Tarefa Concluída:** Aplicação da migração `V6__criar_tabela_progresso_leitura.sql` e validação completa de `LeituraControllerTests.java` (`Tests run: 2, Failures: 0, Errors: 0`).
-- **Próxima Tarefa:** Iniciar a **Fase 8 — Módulo `biblioteca`** (Estante do Leitor: Favoritos e Status na Biblioteca `LENDO`, `PLANEJO_LER`, `CONCLUIDO`, `PAUSADO`, `ABANDONADO`, migração Flyway `V7`).
+- **Fase Atual:** Fase 8 — Módulo `biblioteca` (**100% Concluída!** Migração `V7`, Estante Pessoal com `StatusBiblioteca`, Favoritos, Filtros, Remoção `204 No Content` e `BibliotecaControllerTests` verde!).
+- **Última Tarefa Concluída:** Implementação completa e validação de `BibliotecaControllerTests.java` (`Tests run: 1, Failures: 0, Errors: 0`) cobrindo adição, *Upsert* de status/favorito, filtro `apenasFavorito=true` e remoção `DELETE`.
+- **Próxima Tarefa:** Iniciar a **Fase 9 — Módulo `comentarios`** (Comentários e Avaliações em Obras/Capítulos com sanitização contra XSS, edição/exclusão restrita ao próprio autor ou `MODERADOR`/`ADMINISTRADOR`, migração Flyway `V8`).
 
 ---
 
@@ -86,6 +86,11 @@
     - Comunicação desacoplada com `CapituloServico.buscarPorId(capituloId)` para descobrir automaticamente o `obraId`, barrar páginas maiores que o total do capítulo (`422`) e marcar `concluido = true` ao atingir a última página.
     - Isolamento total entre leitores contra **IDOR** extraindo o `usuarioId` exclusivamente do `@AuthenticationPrincipal Usuario` autenticado via JWT.
 
+### Fase 8 — Módulo `biblioteca` (Estante Pessoal e Favoritos)
+22. **Modelagem Unificada de Estante (`StatusBiblioteca` + `favorito`):**
+    - Em vez de tabelas separadas para "Favoritos" e "Listas de Status", unificamos na tabela `itens_biblioteca` (`V7`) com `UNIQUE (usuario_id, obra_id)`, permitindo que uma obra esteja simultaneamente em um estado de leitura (`LENDO`, `PLANEJO_LER`, `CONCLUIDO`, `PAUSADO`, `ABANDONADO`) e marcada ou não como favorita (`favorito = true/false`).
+    - Uso de `204 No Content` (`ResponseEntity.noContent().build()`) para remoção semântica REST (`DELETE /api/v1/bibliotecas/obras/{obraId}`).
+
 ---
 
 ## 🛠️ O que foi Implementado
@@ -138,6 +143,13 @@
   - `LeituraServico.java` (comunicação com `CapituloServico.buscarPorId`, validação de limite de páginas, *Upsert* por usuário+obra e marcação automática de `concluido`).
   - `LeituraController.java` (`PUT /api/v1/leitura/progresso`, `GET /historico` e `GET /obras/{obraId}` usando `@AuthenticationPrincipal Usuario` contra IDOR).
   - `LeituraControllerTests.java` (2 testes completos de fluxo validando *Upsert*, conclusão na última página, erro 422 para página inválida e isolamento anti-IDOR entre usuários).
+- **Fase 8 (Concluída — Módulo `biblioteca`):**
+  - `StatusBiblioteca.java` (`LENDO`, `PLANEJO_LER`, `CONCLUIDO`, `PAUSADO`, `ABANDONADO`).
+  - `V7__criar_tabela_item_biblioteca.sql` (tabela `itens_biblioteca` com `uk_biblioteca_usuario_obra`, `chk_biblioteca_status` e índice `idx_biblioteca_usuarios_status`).
+  - `ItemBiblioteca.java` herdando de `EntidadeBase` e `ItemBibliotecaRepositorio.java` (*package-private*).
+  - `DadosAtualizacaoBiblioteca.java` e `DadosItemBibliotecaResposta.java`.
+  - `BibliotecaServico.java` e `BibliotecaController.java` (`PUT /api/v1/bibliotecas/obras/{obraId}`, `GET /api/v1/bibliotecas` com filtros `status` e `apenasFavorito`, e `DELETE /api/v1/bibliotecas/obras/{obraId}`).
+  - `BibliotecaControllerTests.java` (teste ponta a ponta validando adição, atualização, filtro de favoritos e remoção `204`).
 
 ---
 
@@ -192,5 +204,5 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- Iniciar a **Fase 8 — Módulo `biblioteca`** (Favoritos e Estante Pessoal do Leitor — migração Flyway `V7`).
-- *(Futuro)* Implementar Módulos `comentarios`, `notificacoes`, `administracao`, Refresh Token com Redis, privilégios de apoiadores/assinantes e modelagem de Scans.
+- Iniciar a **Fase 9 — Módulo `comentarios`** (Comentários e Avaliações em Obras/Capítulos com proteção contra XSS e controle de autoria/moderação — migração Flyway `V8`).
+- *(Futuro)* Implementar Módulos `notificacoes`, `administracao`, Refresh Token com Redis, privilégios de apoiadores/assinantes e modelagem de Scans.
