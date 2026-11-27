@@ -1,5 +1,7 @@
 package com.yomira.identidade;
 
+import java.time.Instant;
+
 import com.yomira.compartilhado.EntidadeBase;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Column;
@@ -26,6 +28,9 @@ public class Usuario extends EntidadeBase {
 
     @Column(name = "ativo", nullable = false)
     private boolean ativo = true;
+
+    @Column(name = "apoiador_ate")
+    private Instant apoiadorAte;
 
     /*
      * Construtores exigidos pela JPA/Hibernate.
@@ -64,6 +69,14 @@ public class Usuario extends EntidadeBase {
         this.ativo = true;
     }
 
+    public void definirApoiadorAte(Instant nodaDataExpiracao) {
+        this.apoiadorAte = nodaDataExpiracao;
+    }
+
+    public boolean isApoiadorAte() {
+        return apoiadorAte != null && apoiadorAte.isAfter(Instant.now());
+    }
+
     // Getters
 
     public String getNomeExibicao() {
@@ -84,6 +97,10 @@ public class Usuario extends EntidadeBase {
 
     public boolean isAtivo() {
         return ativo;
+    }
+
+    public Instant getApoiadorAte() {
+        return apoiadorAte;
     }
 
 }

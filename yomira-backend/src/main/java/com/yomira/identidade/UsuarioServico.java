@@ -1,12 +1,17 @@
 package com.yomira.identidade;
 
+import java.time.Instant;
 import java.util.Locale;
+import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.yomira.compartilhado.tratamentoDeExcecao.CredenciaisInvalidasExcecao;
+import com.yomira.compartilhado.tratamentoDeExcecao.RecursoNaoEncontradoExcecao;
 import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
 
 @Service
@@ -15,7 +20,6 @@ public class UsuarioServico {
 
     private final UsuarioRepositorio usuarioRepositorio;
     private final PasswordEncoder passwordEncoder;
-
     private final TokenJwtServico tokenJwtServico;
 
     public UsuarioServico(UsuarioRepositorio usuarioRepositorio, PasswordEncoder passwordEncoder,
@@ -65,6 +69,50 @@ public class UsuarioServico {
         String token = tokenJwtServico.gerarToken(usuario);
         return DadosTokenResposta.bearer(token, tokenJwtServico.getExpiracaoSegundos(), usuario);
 
+    }
+
+    // Contratos com o modulo Administrativo
+
+    @Transactional(readOnly = true)
+    public Page<DadosUsuarioAdminResposta> listarParaAdministracao(Pageable paginacao) {
+        return usuarioRepositorio.findAll(paginacao)
+                .map(DadosUsuarioAdminResposta::resposta);
+    }
+
+    @Transactional(readOnly = true)
+    public DadosUsuarioAdminResposta buscarParaAdministracao(UUID usuarioId) {
+        return DadosUsuarioAdminResposta.resposta(buscarEntidadePorId(usuarioId));
+    }
+
+    @Transactional
+    public DadosUsuarioAdminResposta alterarStatusAtivo(UUID usuariaId, boolean ativo) {
+        Usuario usuario = buscarEntidadePorId(usuariaId);
+        if (ativo) {
+            usuario.ativar();
+        } else {
+            usuario.desativar();
+        }
+
+        return DadosUsuarioAdminResposta.resposta(usuario);
+    }
+
+    @Transactional
+    public DadosUsuarioAdminResposta alterarPapel(UUID usuarioId, PapelUsuario novoPapel) {
+        Usuario usuario = buscarEntidadePorId(usuarioId);
+        usuario.alterarPapel(novoPapel);
+        return DadosUsuarioAdminResposta.resposta(usuario);
+    }
+
+    @Transactional
+    public DadosUsuarioAdminResposta definirApoiadorAte(UUID usuarioId, Instant apoiadorAte) {
+        Usuario usuario = buscarEntidadePorId(usuarioId);
+        usuario.definirApoiadorAte(apoiadorAte);
+        return DadosUsuarioAdminResposta.resposta(usuario);
+    }
+
+    private Usuario buscarEntidadePorId(UUID usuarioId) {
+        return usuarioRepositorio.findById(usuarioId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Usuário não encontrado."));
     }
 
 }
