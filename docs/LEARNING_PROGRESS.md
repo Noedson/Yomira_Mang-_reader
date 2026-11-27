@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 9 — Módulo `comentarios` (**100% Concluída!** Migração `V8` com tabelas `comentarios` e `historico_edicoes_comentario`, sanitização anti-XSS com `HtmlUtils.htmlEscape`, edição parcial de texto/nota com histórico imutável, *Soft Delete* (`deletado = true`) com visão diferenciada por autoridade `LEITOR` vs `MODERADOR`/`ADMINISTRADOR`, e `ComentarioControllerTests` verde!).
-- **Última Tarefa Concluída:** Implementação e validação completa do módulo `comentarios` (`V8__criar_tabrla_comentarios.sql`, `HistoricoEdicaoComentario`, `Comentario`, `ComentarioRepositorio`, `DadosCadastroComentario`, `DadosHistoricoResposta`, `DadosComentarioResposta`, `ComentarioServico`, `ComentarioController` e `ComentarioControllerTests` — `BUILD SUCCESS`).
-- **Próxima Tarefa:** Iniciar os módulos finais do Monólito Modular (`notificacoes` e `administracao` — moderação, suspensão de contas, trilha de auditoria e painel administrativo) ou Refresh Token com Redis.
+- **Fase Atual:** Fase 10 — Módulo `notificacoes` (Em andamento: Migração `V9`, `TipoNotificacao`, `Notificacoes`, `NotificacoesRepositorio`, `DadosNotificacaoResposta`, `BibliotecaServico.listarUsuarioQueAcompanhaObra` concluídos e `NotificacoesServico` iniciado!).
+- **Última Tarefa Concluída:** Criação da migração Flyway `V9__criar_tabela_notificacoes.sql`, entidade `Notificacoes`, `NotificacoesRepositorio`, `DadosNotificacaoResposta`, integração em `BibliotecaServico` e início do `NotificacoesServico`.
+- **Próxima Tarefa:** Na outra máquina, concluir o `NotificacoesServico.java`, conectá-lo ao `CapituloServico.cadastrar(...)`, criar o `NotificacaoController.java` e validar com `NotificacaoControllerTests.java`.
 
 ---
 
@@ -165,6 +165,12 @@
   - `DadosCadastroComentario.java`, `DadosHistoricoResposta.java` e `DadosComentarioResposta.java` (`respostaPublica` vs `respostaAuditoriaModeracao`).
   - `ComentarioServico.java` (sanitização `HtmlUtils.htmlEscape`, edição parcial, anti-IDOR e *Soft Delete*).
   - `ComentarioController.java` e `ComentarioControllerTests.java` (`BUILD SUCCESS`).
+- **Fase 10 (Em andamento — Módulo `notificacoes`):**
+  - `TipoNotificacao.java` (`NOVO_CAPITULO`, `MODERACAO`, `SISTEMA`).
+  - `V9__criar_tabela_notificacoes.sql` (tabela `notificacoes` com `idx_notificacoes_usuario_lida_criado`).
+  - `Notificacoes.java` (`@Entity`), `NotificacoesRepositorio.java` (*package-private*, com `countByUsuarioIdAndLidaFalse`) e `DadosNotificacaoResposta.java`.
+  - `ItemBibliotecaRepositorio.findByObraIdAndStatusNot` e `BibliotecaServico.listarUsuarioQueAcompanhaObra(UUID)`.
+  - `NotificacoesServico.java` (iniciado até a linha 29 em `notificarNovoCapitulo`).
 
 ---
 
@@ -219,5 +225,9 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- Iniciar os próximos módulos do Monólito Modular (`notificacoes` e `administracao` — moderação de usuários/obras, suspensão de contas e trilha de auditoria administrativa — migração Flyway `V9`).
+- **Continuar na próxima máquina (Fase 10 — Fechamento do Módulo `notificacoes`):**
+  1. Concluir o `NotificacoesServico.java` (a partir da linha 29: geração em lote `saveAll` no `notificarNovoCapitulo`, `enviarNotificacao`, `listarMinhasNotificacoes`, `contarNaoLidas`, `marcarComoLida` anti-IDOR e `marcarTodasComoLidas`).
+  2. Conectar `NotificacoesServico.notificarNovoCapitulo(...)` dentro de `CapituloServico.cadastrar(...)`.
+  3. Criar `NotificacoesController.java` e `NotificacoesControllerTests.java`.
+- *(Próximo módulo após `notificacoes`)* Implementar Módulo `administracao` (moderação de usuários/obras, suspensão de contas e trilha de auditoria administrativa).
 - *(Futuro)* Implementar Refresh Token com Redis, privilégios de apoiadores/assinantes e modelagem de Scans.

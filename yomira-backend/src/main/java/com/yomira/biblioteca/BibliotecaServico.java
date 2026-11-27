@@ -67,4 +67,12 @@ public class BibliotecaServico {
         itemBibliotecaRepositorio.delete(item);
     }
 
+    @Transactional
+    public List<UUID> listarUsuarioQueAcompanhaObra(UUID obraId) {
+        return itemBibliotecaRepositorio.findByObraIdAndStatusNot(obraId, StatusBiblioteca.ABANDONADO)
+                .stream()
+                .map(ItemBiblioteca::getUsuarioId)
+                .toList();
+    }
+
 }

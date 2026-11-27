@@ -15,4 +15,6 @@ interface ItemBibliotecaRepositorio extends JpaRepository<ItemBiblioteca, UUID> 
 
     List<ItemBiblioteca> findByUsuarioIdAndFavoritoTrueOrderByAtualizadoEmDesc(UUID usuarioId);
 
+    List<ItemBiblioteca> findByObraIdAndStatusNot(UUID obraId, StatusBiblioteca statusIgnorado);
+
 }
