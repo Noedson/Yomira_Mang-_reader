@@ -41,7 +41,7 @@ public class Notificacoes extends EntidadeBase {
         this.lida = false;
     }
 
-    public void marcarLida() {
+    public void marcarComoLida() {
         this.lida = true;
     }
 

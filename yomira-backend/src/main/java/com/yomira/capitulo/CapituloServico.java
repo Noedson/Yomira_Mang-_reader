@@ -13,6 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.yomira.catalogo.ObraServico;
 import com.yomira.compartilhado.tratamentoDeExcecao.RecursoNaoEncontradoExcecao;
 import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
+import com.yomira.notificacoes.NotificacoesServico;
 
 @Service
 public class CapituloServico {
@@ -22,10 +23,13 @@ public class CapituloServico {
     private static final String PREFIXO_CAMINHO_CAPITULOS = "/capitulos/";
     private final CapituloRepositorio capituloRepositorio;
     private final ObraServico obraServico;
+    private final NotificacoesServico notificacoesServico;
 
-    public CapituloServico(CapituloRepositorio capituloRepositorio, ObraServico obraServico) {
+    public CapituloServico(CapituloRepositorio capituloRepositorio, ObraServico obraServico,
+            NotificacoesServico notificacoesServico) {
         this.capituloRepositorio = capituloRepositorio;
         this.obraServico = obraServico;
+        this.notificacoesServico = notificacoesServico;
     }
 
     @Transactional
@@ -43,6 +47,8 @@ public class CapituloServico {
         Capitulo novoCapitulo = new Capitulo(obraId, dados.numero(), tituloLimpo, List.of());
 
         Capitulo capituloSalvo = capituloRepositorio.save(novoCapitulo);
+
+        notificacoesServico.notificarNovoCapitulo(obraId, capituloSalvo.getNumero(), capituloSalvo.getTitulo());
 
         return DadosCapituloResposta.resposta(capituloSalvo);
 

@@ -13,8 +13,11 @@ import java.text.Normalizer;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collector;
+import java.util.stream.Collectors;
 
 @Service
 public class ObraServico {
@@ -152,6 +155,23 @@ public class ObraServico {
     @Transactional(readOnly = true)
     public boolean existeObraPorId(UUID obraId) {
         return obraRepositorio.existsById(obraId);
+    }
+
+    @Transactional
+    public DadoObraResposta buscarPorId(UUID obraId) {
+        Obra obra = obraRepositorio.findById(obraId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo."));
+        return DadoObraResposta.resposta(obra);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, DadoObraResposta> buscarMapaPorIds(Set<UUID> obrasId) {
+        if (obrasId == null) {
+            return Map.of();
+        }
+
+        return obraRepositorio.findAllById(obrasId).stream()
+                .collect(Collectors.toMap(Obra::getId, DadoObraResposta::resposta));
     }
 
     // --- Métodos Utilitários de Higienização e Segurança ---

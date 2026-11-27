@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 10 — Módulo `notificacoes` (Em andamento: Migração `V9`, `TipoNotificacao`, `Notificacoes`, `NotificacoesRepositorio`, `DadosNotificacaoResposta`, `BibliotecaServico.listarUsuarioQueAcompanhaObra` concluídos e `NotificacoesServico` iniciado!).
-- **Última Tarefa Concluída:** Criação da migração Flyway `V9__criar_tabela_notificacoes.sql`, entidade `Notificacoes`, `NotificacoesRepositorio`, `DadosNotificacaoResposta`, integração em `BibliotecaServico` e início do `NotificacoesServico`.
-- **Próxima Tarefa:** Na outra máquina, concluir o `NotificacoesServico.java`, conectá-lo ao `CapituloServico.cadastrar(...)`, criar o `NotificacaoController.java` e validar com `NotificacaoControllerTests.java`.
+- **Fase Atual:** Fase 10 Concluída (Módulo `notificacoes` 100% implementado e testado!) — Próxima Fase: Fase 11 (Módulo `administracao`).
+- **Última Tarefa Concluída:** Fechamento completo do módulo `notificacoes` (`NotificacoesServico` com disparo em lote e enriquecimento sem N+1 via `ObraServico.buscarMapaPorIds`, conexão automática em `CapituloServico.cadastrar`, `NotificacoeController` e `NotificacoesControllerTests` validando 31/31 testes verdes).
+- **Próxima Tarefa:** Planejar e implementar a **Fase 11 — Módulo `administracao`** (gestão de papéis globais, suspensão/reativação de contas, moderação administrativa e trilha de auditoria de ações críticas).
 
 ---
 
@@ -99,6 +99,15 @@
     - Em vez de `DELETE` físico no banco que destruiria evidências para a moderação, `DELETE /api/v1/comentarios/{id}` aplica `deletado = true` (*Soft Delete*), permitido apenas ao próprio autor ou a `MODERADOR`/`ADMINISTRADOR`.
     - Na rota `GET /api/v1/comentarios/obras/{obraId}`, o backend inspeciona a autoridade do `@AuthenticationPrincipal Usuario`: para `LEITOR`/`UPLOADER` retorna apenas comentários ativos (`deletado = false`) sem histórico interno; para `MODERADOR`/`ADMINISTRADOR` retorna todos os comentários (incluindo `deletado = true`) e a linha do tempo completa do `historicoEdicoes`.
 
+### Fase 10 — Módulo `notificacoes` e Onboarding Multi-Máquina
+25. **Onboarding em Nova Máquina e Diagnóstico de *Port Shadowing* (Twelve-Factor App):**
+    - Diagnóstico de precedência de variáveis de ambiente no Windows (`JAVA_HOME` de Usuário sobrepondo o de Máquina) e detecção de conflito silencioso de porta (*Port Shadowing*) onde serviços locais do PostgreSQL (`5432` e `5433`) interceptavam conexões antes do container Docker.
+    - Comprovação prática do padrão **Twelve-Factor App**: alteração apenas no `.env` local (`POSTGRES_PORT=5434` e `JWT_SEGREDO`) sem modificar uma única linha de código versionado.
+26. **Notificações em Lote, Enriquecimento sem *Data Staleness* (Zero N+1) e Anti-IDOR Discreto:**
+    - Disparo automático em `CapituloServico.cadastrar` apenas para seguidores com status diferente de `ABANDONADO`, usando `stripTrailingZeros().toPlainString()` no `BigDecimal` para evitar zeros inúteis (`10.00`) e notação científica (`1E+1`).
+    - Prevenção de *Data Staleness* e *N+1 Queries*: em vez de copiar `url_capa` na tabela `notificacoes` (que ficaria obsoleta se a capa mudasse), enriquecemos `DadosNotificacaoResposta` (`tituloObra`, `slugObra`, `urlCapa`) buscando as obras em uma única query `WHERE id IN (?)` via `ObraServico.buscarMapaPorIds`.
+    - Blindagem **Anti-IDOR Discreta**: retornar `404 Not Found` (`RecursoNaoEncontradoExcecao`) em vez de `403 Forbidden` quando outro usuário tenta marcar uma notificação alheia como lida (`PATCH /{id}/lida`), evitando vazar que o `UUID` existe.
+
 ---
 
 ## 🛠️ O que foi Implementado
@@ -165,12 +174,12 @@
   - `DadosCadastroComentario.java`, `DadosHistoricoResposta.java` e `DadosComentarioResposta.java` (`respostaPublica` vs `respostaAuditoriaModeracao`).
   - `ComentarioServico.java` (sanitização `HtmlUtils.htmlEscape`, edição parcial, anti-IDOR e *Soft Delete*).
   - `ComentarioController.java` e `ComentarioControllerTests.java` (`BUILD SUCCESS`).
-- **Fase 10 (Em andamento — Módulo `notificacoes`):**
+- **Fase 10 (Concluída — Módulo `notificacoes`):**
   - `TipoNotificacao.java` (`NOVO_CAPITULO`, `MODERACAO`, `SISTEMA`).
   - `V9__criar_tabela_notificacoes.sql` (tabela `notificacoes` com `idx_notificacoes_usuario_lida_criado`).
-  - `Notificacoes.java` (`@Entity`), `NotificacoesRepositorio.java` (*package-private*, com `countByUsuarioIdAndLidaFalse`) e `DadosNotificacaoResposta.java`.
-  - `ItemBibliotecaRepositorio.findByObraIdAndStatusNot` e `BibliotecaServico.listarUsuarioQueAcompanhaObra(UUID)`.
-  - `NotificacoesServico.java` (iniciado até a linha 29 em `notificarNovoCapitulo`).
+  - `Notificacoes.java` (`@Entity`), `NotificacoesRepositorio.java` (*package-private*, com `countByUsuarioIdAndLidaFalse`) e `DadosNotificacaoResposta.java` (enriquecido com `tituloObra`, `slugObra` e `urlCapa`).
+  - `ItemBibliotecaRepositorio.findByObraIdAndStatusNot`, `BibliotecaServico.listarUsuarioQueAcompanhaObra(UUID)` e contratos `ObraServico.buscarPorId` / `buscarMapaPorIds`.
+  - `NotificacoesServico.java`, integração em `CapituloServico.cadastrar`, `NotificacoeController.java` e `NotificacoesControllerTests.java` (`BUILD SUCCESS` — 31/31 testes).
 
 ---
 
@@ -225,9 +234,6 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- **Continuar na próxima máquina (Fase 10 — Fechamento do Módulo `notificacoes`):**
-  1. Concluir o `NotificacoesServico.java` (a partir da linha 29: geração em lote `saveAll` no `notificarNovoCapitulo`, `enviarNotificacao`, `listarMinhasNotificacoes`, `contarNaoLidas`, `marcarComoLida` anti-IDOR e `marcarTodasComoLidas`).
-  2. Conectar `NotificacoesServico.notificarNovoCapitulo(...)` dentro de `CapituloServico.cadastrar(...)`.
-  3. Criar `NotificacoesController.java` e `NotificacoesControllerTests.java`.
-- *(Próximo módulo após `notificacoes`)* Implementar Módulo `administracao` (moderação de usuários/obras, suspensão de contas e trilha de auditoria administrativa).
+- **Próximo passo (Fase 11 — Módulo `administracao`):**
+  - Planejar e implementar o módulo `administracao` (suspensão/reativação de contas com reflexo imediato no `FiltroAutenticacaoJwt` e envio de notificação `MODERACAO`, gestão de papéis globais `PapelUsuario` restrita a `ADMINISTRADOR` com regra de segregação para `MODERADOR`, e trilha imutável de auditoria administrativa `logs_auditoria_admin` em `V10`).
 - *(Futuro)* Implementar Refresh Token com Redis, privilégios de apoiadores/assinantes e modelagem de Scans.
