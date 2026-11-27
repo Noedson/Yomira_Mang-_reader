@@ -3,9 +3,9 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 10 Concluída (Módulo `notificacoes` 100% implementado e testado!) — Próxima Fase: Fase 11 (Módulo `administracao`).
-- **Última Tarefa Concluída:** Fechamento completo do módulo `notificacoes` (`NotificacoesServico` com disparo em lote e enriquecimento sem N+1 via `ObraServico.buscarMapaPorIds`, conexão automática em `CapituloServico.cadastrar`, `NotificacoeController` e `NotificacoesControllerTests` validando 31/31 testes verdes).
-- **Próxima Tarefa:** Planejar e implementar a **Fase 11 — Módulo `administracao`** (gestão de papéis globais, suspensão/reativação de contas, moderação administrativa e trilha de auditoria de ações críticas).
+- **Fase Atual:** Fase 11 Concluída — **Todos os 9 Módulos Base do Monólito Modular (`compartilhado`, `identidade`, `catalogo`, `capitulo`, `leitura`, `biblioteca`, `comentarios`, `notificacoes` e `administracao`) 100% implementados e testados!**
+- **Última Tarefa Concluída:** Implementação completa do módulo `administracao` (`V10` com `apoiador_ate`, tabela Singleton `configuracao_plataforma` e trilha imutável `logs_auditoria_admin`, `AdministracaoServico` com hierarquia, motivo contextual e anti-lockout, `FiltroModoPlataforma` com os 4 modos de operação e `AdministracaoControllerTests` — **33/33 testes verdes**).
+- **Próxima Tarefa:** Escolher a próxima evolução da plataforma (ex: Sistema de **Scans** com papéis locais `LIDER`/`MODERADOR`/`UPLOADER`, **Refresh Token + Cache Redis**, integração real com **Object Storage S3/Cloudflare R2**, ou início do **Frontend**).
 
 ---
 
@@ -108,6 +108,15 @@
     - Prevenção de *Data Staleness* e *N+1 Queries*: em vez de copiar `url_capa` na tabela `notificacoes` (que ficaria obsoleta se a capa mudasse), enriquecemos `DadosNotificacaoResposta` (`tituloObra`, `slugObra`, `urlCapa`) buscando as obras em uma única query `WHERE id IN (?)` via `ObraServico.buscarMapaPorIds`.
     - Blindagem **Anti-IDOR Discreta**: retornar `404 Not Found` (`RecursoNaoEncontradoExcecao`) em vez de `403 Forbidden` quando outro usuário tenta marcar uma notificação alheia como lida (`PATCH /{id}/lida`), evitando vazar que o `UUID` existe.
 
+### Fase 11 — Módulo `administracao`, Governança e os 4 Modos da Plataforma
+27. **Tabela Singleton (`CHECK (id = 1)`), Diferença entre `DEFAULT` e `INSERT` e Auditoria *Append-Only* (`V10`):**
+    - Uso de `CONSTRAINT chk_configuracao_unica CHECK (id = 1)` no PostgreSQL garantindo fisicamente apenas 1 registro global de configuração da plataforma, compreendendo que `DEFAULT` no DDL apenas preenche futuros `INSERT`s e que uma tabela recém-criada exige um `INSERT` inicial para nascer populada.
+    - Modelagem de Apoiador por tempo determinado (`apoiador_ate TIMESTAMPTZ`) desacoplado de `PapelUsuario`, expirando naturalmente via comparação `Instant.now()`.
+    - Trilha forense imutável (`LogAuditoriaAdmin` com todas as colunas `updatable = false` e sem métodos mutadores).
+28. **Validação Contextual, Anti-Lockout e Ordem Determinística de Filtros (`FiltroModoPlataforma`):**
+    - Diferença entre validação sintática (`@NotBlank` no DTO) e validação contextual no serviço: `MODERADOR` é obrigado a justificar suspensões/reativações (`422`), enquanto `ADMINISTRADOR` possui soberania para suspender sem motivo (`@RequestBody(required = false)`).
+    - Prevenção da armadilha do `@Component` em filtros Spring Boot: registro explícito de `new FiltroModoPlataforma(...)` via `.addFilterAfter(..., FiltroAutenticacaoJwt.class)` garantindo que o usuário já esteja autenticado no `SecurityContextHolder` antes de avaliar os 4 modos (`LIVRE`, `RESTRITO`, `SUPER_RESTRITO`, `HIPER_RESTRITO`) e mantendo `/login` e `/actuator/health` sempre abertos contra *Deadlock Operacional*, além de sempre usar `return;` após `filterChain.doFilter(...)`.
+
 ---
 
 ## 🛠️ O que foi Implementado
@@ -180,6 +189,11 @@
   - `Notificacoes.java` (`@Entity`), `NotificacoesRepositorio.java` (*package-private*, com `countByUsuarioIdAndLidaFalse`) e `DadosNotificacaoResposta.java` (enriquecido com `tituloObra`, `slugObra` e `urlCapa`).
   - `ItemBibliotecaRepositorio.findByObraIdAndStatusNot`, `BibliotecaServico.listarUsuarioQueAcompanhaObra(UUID)` e contratos `ObraServico.buscarPorId` / `buscarMapaPorIds`.
   - `NotificacoesServico.java`, integração em `CapituloServico.cadastrar`, `NotificacoeController.java` e `NotificacoesControllerTests.java` (`BUILD SUCCESS` — 31/31 testes).
+- **Fase 11 (Concluída — Módulo `administracao`):**
+  - `V10__criar_estrutura_administrativa_e_modo_plataforma.sql` (`apoiador_ate` em `usuarios`, tabela singleton `configuracao_plataforma` e `logs_auditoria_admin`).
+  - `DadosUsuarioAdminResposta.java` e contratos administrativos encapsulados em `UsuarioServico.java` + suporte `apoiadorAte` em `Usuario.java`.
+  - `ModoOperacaoPlataforma.java` (`LIVRE`, `RESTRITO`, `SUPER_RESTRITO`, `HIPER_RESTRITO`), `TipoAcaoAuditoria.java`, `ConfiguracaPlataforma.java`, `LogAuditoriaAdmin.java` e repositórios *package-private*.
+  - DTOs administrativos, `AdministracaoServico.java`, `FiltroModoPlataforma.java`, `AdministracaoController.java`, regras RBAC em `ConfiguracaoDeSeguranca.java` e `AdministracaoControllerTests.java` (`BUILD SUCCESS` — 33/33 testes).
 
 ---
 
@@ -234,6 +248,11 @@
 ---
 
 ## ⚠️ Problemas ou Pendências
-- **Próximo passo (Fase 11 — Módulo `administracao`):**
-  - Planejar e implementar o módulo `administracao` (suspensão/reativação de contas com reflexo imediato no `FiltroAutenticacaoJwt` e envio de notificação `MODERACAO`, gestão de papéis globais `PapelUsuario` restrita a `ADMINISTRADOR` com regra de segregação para `MODERADOR`, e trilha imutável de auditoria administrativa `logs_auditoria_admin` em `V10`).
-- *(Futuro)* Implementar Refresh Token com Redis, privilégios de apoiadores/assinantes e modelagem de Scans.
+- **Em andamento — Fase 12: Módulo `com.yomira.scan` (Sistema de Scans e Publicação Contextual):**
+  - **Regras de Domínio Fechadas:**
+    1. **Co-liderança permitida na mesma Scan:** Uma Scan pode ter **2 ou mais `LIDER`es** simultâneos (invariante: nunca pode cair para 0 líderes ativos, e um co-líder não expulsa outro co-líder unilateralmente).
+    2. **Limite de 1 Liderança por Usuário:** Cada usuário só pode ser `LIDER` de **1 Scan** por vez (`UNIQUE (usuario_id) WHERE papel = 'LIDER'`), mas pode participar livremente como `MODERADOR` ou `UPLOADER` convidado em outras Scans.
+    3. **Propriedade Única da Obra + Transferência com Aceite:** Cada obra pertence a no máximo 1 Scan (`obras.scan_id`, ou `NULL` se oficial da Yomira). Um `LIDER` da Scan origem pode enviar uma proposta de transferência para outra Scan ativa, que só se efetiva após o **aceite** de um `LIDER` da Scan destino (`UNIQUE (obra_id) WHERE status = 'PENDENTE'`).
+    4. **Proteção Anti-Sabotagem (*Anti-Nuke*) e Tag de Obra Desativada:** Somente a Moderação Global (`MODERADOR`/`ADMINISTRADOR` da plataforma) pode remover definitivamente obras ou capítulos. A liderança/moderação da Scan pode apenas **desativar** a obra (`ativa = false`), ocultando-a do público comum mas mantendo-a visível para a Moderação Global com `tagStatus = "OBRA_DESATIVADA"` para alerta no Frontend.
+  - **Próximo passo:** Criar `com.yomira.scan` e a migração `V11__criar_sistema_scans_e_vinculos.sql`.
+- *(Futuro)* Refresh Token + Cache Redis, integração real com Object Storage (S3/R2) e Frontend Web.
