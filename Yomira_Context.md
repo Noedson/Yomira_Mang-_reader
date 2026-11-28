@@ -66,6 +66,29 @@ Gerenciados exclusivamente pelo `ADMINISTRADOR` na tabela Singleton `configuraca
 
 > **Prevenção de *Deadlock Operacional*:** Mesmo em `HIPER_RESTRITO`, as rotas `GET /actuator/health` e `POST /api/v1/identidade/usuario/login` permanecem abertas para que Administradores e Moderadores sempre consigam autenticar e renovar seus tokens JWT para destravar a plataforma.
 
+### 3.4. Proteção Anti-Scraping, Anti-Clonagem de Catálogo e Defesa contra Scripts Diretos
+A arquitetura assume que atacantes usarão tanto **extensões de navegador** (rodando no IP residencial e sessão real do usuário) quanto **scripts diretos contra a API** (`curl`/Python/Playwright, que ignoram CORS e falsificam cabeçalhos). Portanto, a proteção nunca confia no cliente — ela impõe travas matemáticas e de rede no servidor:
+
+1. **IDs `UUID` v4 + Rotas Públicas por `slug` *(já implementado)*:** Impede enumeração sequencial (`for id in 1..N`) contra obras, capítulos e usuários.
+2. **Teto de Paginação Profunda (*Deep Pagination Cap*) + Busca Mínima de 3 Caracteres *(planejado para Hardening do Catálogo)*:**
+   - Bloqueio de `page > 20` nas listagens públicas (impedindo varredura integral da tabela `obras` e protegendo o PostgreSQL contra `OFFSET` pesado).
+   - Exigência de **no mínimo 3 caracteres** no filtro textual `titulo` (`termoBusca.trim().length() >= 3`), impedindo que scripts contornem o teto de paginação buscando vogais isoladas (`?titulo=a`, `e`, `i`, `o`, `u`).
+3. **Minimização de Dados (*Summary DTO* vs *Detail DTO*):**
+   - A grade do catálogo (`GET /obras`) deverá retornar apenas dados essenciais do card (`titulo`, `slug`, `urlCapa`, `tipo`), exigindo chamada individual (`GET /obras/{slug}`) para obter sinopse e ficha completa.
+4. **Rate Limiting em Dupla Janela (*Burst + Low-and-Slow*) via Redis:**
+   - **Janela Curta (Anti-Rajada):** Limita picos por segundo por IP (rotas públicas) e por `usuarioId` (rotas autenticadas).
+   - **Janela Longa (Anti-Clonagem Lenta):** Cota horária estrita de listagens/detalhes, barrando scrapers que aguardam segundos entre chamadas com `429 Too Many Requests` antes de atingir o PostgreSQL.
+5. **Detector de Velocidade Sobre-Humana em Capítulos (*Velocity Check*):**
+   - Como visitantes são bloqueados em `/api/v1/capitulos/**`, toda leitura de capítulo possui `usuarioId` autenticado. Requisições em velocidade incompatível com leitura humana (ex: abrir dezenas de capítulos em segundos) acionam bloqueio `429` e alerta/suspensão preventiva para moderação.
+6. **Isolamento de Rede, WAF e Mídia Efêmera (Produção):**
+   - A porta `8080` do Spring Boot **jamais** fica exposta diretamente na internet pública; tráfego passa exclusivamente por Proxy Reverso/WAF com *mTLS* (*Authenticated Origin Pulls* + filtragem TLS/JA4) e/ou camada BFF em rede privada interna.
+   - Cache Redis nas páginas iniciais da vitrine pública, CORS restrito apenas ao domínio oficial do Yomira e proteção contra *Image/Pixel Bombs* (validação de dimensões máximas na decodificação além dos *Magic Bytes*).
+7. **Defesa contra *Scrapers-as-a-Service* de IA (`r.jina.ai`, Firecrawl, Crawl4AI, Headless Cloud):**
+   - **Barreira de Autenticação nos Capítulos:** Crawlers em nuvem sem sessão válida batem no *Deny-by-Default* e recebem apenas `403`/tela de login, sem acesso a rotas internas de capítulos.
+   - **URLs Pré-Assinadas Vinculadas ao IP (*IP-Bound Signed URLs*) + Expiração de 2–5 min:** Mesmo que um atacante injete seu próprio token/cookie no Jina AI (cujos servidores rodam em IPs de Data Center AWS/GCP), a URL da imagem gerada fica amarrada ao IP/sub-rede do solicitante e expira em minutos — tornando o endereço extraído inútil na máquina do atacante (`403 Invalid Signature`).
+   - **Renderização do Leitor em `<canvas>` (Fase H2):** Em vez de expor `<img src="https://...">` no DOM HTML (que conversores HTML→Markdown como Jina AI extraem facilmente), o leitor busca os bytes autenticados via `fetch` e desenha em `<canvas>`, ocultando URLs de mídia da árvore DOM.
+   - **Bloqueio de Crawlers de IA e ASNs de Data Center:** `robots.txt` bloqueando explicitamente `JinaBot`, `FirecrawlAgent`, `GPTBot`, `CCBot` e `PerplexityBot` + regra de WAF bloqueando/restringindo severamente requisições vindas de ASNs de nuvem/data centers (AWS, GCP, Hetzner, DigitalOcean).
+
 ---
 
 ## 4. O que Já Está Implementado e Testado (Fases 0 a 11 — 33 Testes Verdes)
@@ -122,19 +145,32 @@ Gerenciados exclusivamente pelo `ADMINISTRADOR` na tabela Singleton `configuraca
 8. **Isolamento nos Modos de Proteção da Plataforma:**
    - Os modos `SUPER_RESTRITO` e `HIPER_RESTRITO` destinam-se exclusivamente à proteção operacional da plataforma pela equipe global; portanto, **lideranças e membros de Scans comunitárias não entram** nesses modos.
 
-### 5.2. Micro-definições Restantes antes de Escrever a Migração `V11`
-1. **Quórum da Anuência entre Co-Líderes:** Exigir **unanimidade** (todos os `LIDER`es ativos da Scan concordarem) ou **maioria** para aprovar transferência de obra / encerramento da Scan?
-2. **Papel nas Parcerias (*Joints*):** Nas obras em parceria (`obras_scans`), diferenciar **Scan `TITULAR`** (dona principal que convida parceiras) + **Scan(s) `PARCEIRA`(s)**, ou tratar todas as Scans vinculadas à obra como co-titulares iguais?
-3. *(Qualquer outra regra de negócio adicional que o Noedson queira incluir no escopo de Scans).*
+### 5.2. Diretrizes Técnicas de Engenharia para Scans (`V11` e Serviços)
+- **Estruturas Conceituais Previstas:** `scans`, `membros_scans`, `convites_scans`, `obras_scans`, `aprovacoes_scan` (máquina de estados explícita: `PENDENTE`, `APROVADA`, `REJEITADA`, `CANCELADA`, `EXPIRADA`) e `historico_scan` (trilha de auditoria interna da Scan).
+- **Prevenção de Dependência Circular (*DAG*):** Grafo unidirecional (`capitulo → catalogo → scan → identidade`) combinado com Eventos de Domínio Transacionais (`ApplicationEventPublisher`) quando uma Scan for banida/encerrada para transferir obras exclusivas à custódia do Yomira sem acoplamento cíclico.
+- **Controle de Concorrência na Invariante do Último Líder:** Como um índice parcial não impede cair para `0` líderes sob requisições simultâneas, remoções/saídas de liderança e aprovações vitais usarão **Lock Pessimista (`SELECT ... FOR UPDATE` / `PESSIMISTIC_WRITE`)** na linha da Scan.
+- **Proteção contra *Deadlock* de Co-líder Suspenso:** O cálculo de quórum de anuência considera apenas líderes com conta global ativa (`usuario.isAtivo() == true`); caso todos os líderes fiquem pessoalmente suspensos, a Moderação Global pode intervir.
+- **Rastreabilidade Forense por Pessoa Física:** Todo capítulo publicado por Scan ou parceria grava obrigatoriamente `enviado_por_usuario_id` (identificando o indivíduo responsável pelo upload).
+- **Evolução de Notificações:** Inclusão dos tipos `'CONVITE_SCAN'` e `'GOVERNANCA_SCAN'` na `CHECK constraint` de `notificacoes`.
+
+### 5.3. Decisões de Produto a Confirmar antes de Escrever a Migração `V11`
+1. **Quórum da Anuência entre Co-Líderes:** Exigir **unanimidade** dos líderes ativos da Scan ou **maioria** para aprovar transferência de obra / encerramento da Scan? *(Recomendação: Unanimidade dos líderes ativos).*
+2. **Titularidade em Parcerias (*Joints*):** Diferenciar **Scan `TITULAR`** + **Scan(s) `PARCEIRA`(s)** em `obras_scans` ou co-propriedade igualitária? *(Recomendação: `TITULAR` + `PARCEIRA`).*
+3. **Saída ou Suspensão de Líder:** Recalcular/invalidar aprovações pendentes afetadas e exigir substituição prévia se for o último líder ativo.
+4. **Encerramento Voluntário da Scan:** Cancelar convites pendentes, desfazer parcerias secundárias e transferir obras exclusivas para custódia do Yomira (`disponivel_adocao = true`), mantendo capítulos existentes legíveis.
+5. **Publicação em Obras com Parceria:** Permitir que membros autorizados tanto da Scan `TITULAR` quanto das Scans `PARCEIRA`s ativas publiquem capítulos, registrando a(s) Scan(s) creditada(s) e `enviado_por_usuario_id`.
 
 ---
 
-## 6. Roadmap Futuro (Pós-Scans)
+## 6. Roadmap Estratégico por Prioridade (Pós-Scans até Lançamento Público)
 
-1. **Redis em Produção (`yomira-redis`):**
-   - Cache auxiliar de leitura rápida para o `ModoOperacaoPlataforma` (invalidado imediatamente no `PUT /modo-plataforma`) e vitrines mais acessadas do catálogo.
-   - Sistema de **Refresh Token** rotativo com revogação imediata no Redis.
-2. **Object Storage Real (S3 / Cloudflare R2 / MinIO):**
-   - Substituição dos adaptadores simulados de armazenamento de capas e páginas por integração S3-compatible real, servindo capas via CDN pública e páginas de capítulos via **URLs pré-assinadas de curta duração**.
-3. **Frontend Web do Yomira:**
-   - Construção da aplicação web moderna consumindo todos os contratos REST, tags de moderação, estante, leitor de páginas, notificações e painéis de Scan/Administração.
+- **P0 — Núcleo de Scans e Segurança de Catálogo:** Fechar decisões `5.3`, modelar e validar `V11`, implementar ciclo de vida/membros/convites, integração com catálogo/capítulos, anuências/transferências/encerramento, proteções iniciais anti-scraping (`page <= 20` + busca `>= 3` chars + DTO resumido) e bateria completa de testes de autorização, concorrência e regressão.
+- **P1 — Contratos OpenAPI, Frontend Web e Infraestrutura de Produção:**
+  - Documentação OpenAPI estável e matriz de permissões.
+  - **Frontend Web do Yomira** (Área pública → Leitor → Área das Scans → Administração), **proibindo armazenar JWT em `localStorage`** (uso de sessão em memória + cookie `HttpOnly / Secure / SameSite`).
+  - **Object Storage Real (S3 / Cloudflare R2 / MinIO)** com CDN, URLs pré-assinadas efêmeras e validação de dimensões contra *Image Bombs*.
+  - Backups automatizados do PostgreSQL (com teste real de restauração), logs estruturados, adequação à LGPD e fluxo de denúncia/direitos autorais (DMCA).
+- **P2 — Escala e Otimização Contínua (`yomira-redis`):**
+  - Rate Limiting distribuído em dupla janela + Detector de Velocidade em capítulos via Redis.
+  - Cache auxiliar de vitrines e do `ModoOperacaoPlataforma` + *Refresh Token* rotativo com detecção de reuso.
+  - Notificações assíncronas (*Transactional Outbox*) conforme demanda real medida.
