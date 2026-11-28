@@ -11,6 +11,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -89,14 +91,14 @@ public class TratadorGlobalDeExcecoes {
 
     // 6. Conflito de Integridade / Concorrencia no banco (UNIQUE / CHECK) -> HTTP
     // 409
-    @ExceptionHandler(DataIntegrityViolationException.class)
+    @ExceptionHandler({ DataIntegrityViolationException.class, ObjectOptimisticLockingFailureException.class })
 
-    public ProblemDetail tratadorConflitoIntegridade(DataIntegrityViolationException ex) {
+    public ProblemDetail tratadorConflitoIntegridade(Exception ex) {
         ProblemDetail problema = ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONFLICT,
-                "A operação entrou em conflito com um registro já existente");
+                "A operação entrou em conflito com um registro já existente ou modificado simultaneamente");
         problema.setTitle("CONFLITO DE DADOS!!!");
-        problema.setProperty("timestap", Instant.now());
+        problema.setProperty("timestamp", Instant.now());
         return problema;
     }
 
@@ -120,7 +122,7 @@ public class TratadorGlobalDeExcecoes {
                 HttpStatus.PAYLOAD_TOO_LARGE,
                 "O arquivo é muito grando");
         problema.setTitle("Arquivo grande demais");
-        problema.setProperty("Data e hora", Instant.now());
+        problema.setProperty("timestamp", Instant.now());
         return problema;
     }
 }

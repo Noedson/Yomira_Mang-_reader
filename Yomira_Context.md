@@ -93,7 +93,7 @@ A arquitetura assume que atacantes usarão tanto **extensões de navegador** (ro
 
 ## 4. O que Já Está Implementado e Testado (Fases 0 a 11 — 33 Testes Verdes)
 
-### 4.1. Histórico de Migrações Flyway (`V1` a `V10`)
+### 4.1. Histórico de Migrações Flyway (`V1` a `V11`)
 - **`V1__init_schemas.sql`:** Extensão `pgcrypto` e validação inicial do pipeline Flyway.
 - **`V2__criar_tabela_do_usuario.sql`:** Tabela `usuarios` (`uk_usuarios_email`, `chk_usuarios_papel`).
 - **`V3__criar_tabela_de_obras.sql`:** Tabela `obras` (`uk_obras_slug`, `chk_obras_tipo`, `chk_obras_status`, `idx_obras_titulo`).
@@ -104,6 +104,7 @@ A arquitetura assume que atacantes usarão tanto **extensões de navegador** (ro
 - **`V8__criar_tabrla_comentarios.sql`:** Tabelas `comentarios` (nota `1..5`, `deletado`) e `historico_edicoes_comentario`.
 - **`V9__criar_tabela_notificacoes.sql`:** Tabela `notificacoes` (`NOVO_CAPITULO`, `MODERACAO`, `SISTEMA`) e índice composto por usuário/leitura/data.
 - **`V10__criar_estrutura_administrativa_e_modo_plataforma.sql`:** Coluna `apoiador_ate` em `usuarios`, tabela singleton `configuracao_plataforma` e trilha forense *append-only* `logs_auditoria_admin`.
+- **`V11__blindagem_auditoria_e_indices.sql`:** Trigger `trg_logs_auditoria_admin_imutavel` (`BEFORE UPDATE OR DELETE ON logs_auditoria_admin`) e índices em FKs (`idx_biblioteca_obra_id`, `idx_progresso_obra_id`, `idx_comentarios_usuario_id`).
 
 ### 4.2. Resumo dos 9 Módulos Concluídos
 1. **`compartilhado`:** `EntidadeBase` (`UUID`, auditoria UTC `Instant`, `@Version`), `ConfiguracaoAuditoriaJPA`, `TratadorGlobalDeExcecoes` e `ConfiguracaoDeSeguranca`.
@@ -145,7 +146,7 @@ A arquitetura assume que atacantes usarão tanto **extensões de navegador** (ro
 8. **Isolamento nos Modos de Proteção da Plataforma:**
    - Os modos `SUPER_RESTRITO` e `HIPER_RESTRITO` destinam-se exclusivamente à proteção operacional da plataforma pela equipe global; portanto, **lideranças e membros de Scans comunitárias não entram** nesses modos.
 
-### 5.2. Diretrizes Técnicas de Engenharia para Scans (`V11` e Serviços)
+### 5.2. Diretrizes Técnicas de Engenharia para Scans (`V12` e Serviços)
 - **Estruturas Conceituais Previstas:** `scans`, `membros_scans`, `convites_scans`, `obras_scans`, `aprovacoes_scan` (máquina de estados explícita: `PENDENTE`, `APROVADA`, `REJEITADA`, `CANCELADA`, `EXPIRADA`) e `historico_scan` (trilha de auditoria interna da Scan).
 - **Prevenção de Dependência Circular (*DAG*):** Grafo unidirecional (`capitulo → catalogo → scan → identidade`) combinado com Eventos de Domínio Transacionais (`ApplicationEventPublisher`) quando uma Scan for banida/encerrada para transferir obras exclusivas à custódia do Yomira sem acoplamento cíclico.
 - **Controle de Concorrência na Invariante do Último Líder:** Como um índice parcial não impede cair para `0` líderes sob requisições simultâneas, remoções/saídas de liderança e aprovações vitais usarão **Lock Pessimista (`SELECT ... FOR UPDATE` / `PESSIMISTIC_WRITE`)** na linha da Scan.
@@ -153,7 +154,7 @@ A arquitetura assume que atacantes usarão tanto **extensões de navegador** (ro
 - **Rastreabilidade Forense por Pessoa Física:** Todo capítulo publicado por Scan ou parceria grava obrigatoriamente `enviado_por_usuario_id` (identificando o indivíduo responsável pelo upload).
 - **Evolução de Notificações:** Inclusão dos tipos `'CONVITE_SCAN'` e `'GOVERNANCA_SCAN'` na `CHECK constraint` de `notificacoes`.
 
-### 5.3. Decisões de Produto a Confirmar antes de Escrever a Migração `V11`
+### 5.3. Decisões de Produto a Confirmar antes de Escrever a Migração `V12`
 1. **Quórum da Anuência entre Co-Líderes:** Exigir **unanimidade** dos líderes ativos da Scan ou **maioria** para aprovar transferência de obra / encerramento da Scan? *(Recomendação: Unanimidade dos líderes ativos).*
 2. **Titularidade em Parcerias (*Joints*):** Diferenciar **Scan `TITULAR`** + **Scan(s) `PARCEIRA`(s)** em `obras_scans` ou co-propriedade igualitária? *(Recomendação: `TITULAR` + `PARCEIRA`).*
 3. **Saída ou Suspensão de Líder:** Recalcular/invalidar aprovações pendentes afetadas e exigir substituição prévia se for o último líder ativo.
@@ -164,7 +165,7 @@ A arquitetura assume que atacantes usarão tanto **extensões de navegador** (ro
 
 ## 6. Roadmap Estratégico por Prioridade (Pós-Scans até Lançamento Público)
 
-- **P0 — Núcleo de Scans e Segurança de Catálogo:** Fechar decisões `5.3`, modelar e validar `V11`, implementar ciclo de vida/membros/convites, integração com catálogo/capítulos, anuências/transferências/encerramento, proteções iniciais anti-scraping (`page <= 20` + busca `>= 3` chars + DTO resumido) e bateria completa de testes de autorização, concorrência e regressão.
+- **P0 — Núcleo de Scans e Segurança de Catálogo:** Fechar decisões `5.3`, modelar e validar `V12`, implementar ciclo de vida/membros/convites, integração com catálogo/capítulos, anuências/transferências/encerramento, proteções iniciais anti-scraping (`page <= 20` + busca `>= 3` chars + DTO resumido) e bateria completa de testes de autorização, concorrência e regressão.
 - **P1 — Contratos OpenAPI, Frontend Web e Infraestrutura de Produção:**
   - Documentação OpenAPI estável e matriz de permissões.
   - **Frontend Web do Yomira** (Área pública → Leitor → Área das Scans → Administração), **proibindo armazenar JWT em `localStorage`** (uso de sessão em memória + cookie `HttpOnly / Secure / SameSite`).

@@ -51,14 +51,11 @@ public class ComentarioServico {
         boolean temNovoTexto = dados.texto() != null && !dados.texto().isBlank();
         boolean temNovaNota = dados.nota() != null;
         Comentario comentario = comentarioRepositorio.findById(comentarioId)
+                .filter(c -> c.getUsuarioId().equals(usuarioId))
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Comentário Não encontrado"));
 
         if (comentario.isDeletado()) {
-            throw new RegraDeNegocioExcecao("Não é possivel editar um comentario que já foi removido");
-        }
-
-        if (!comentario.getUsuarioId().equals(usuarioId)) {
-            throw new RegraDeNegocioExcecao("Você não tem permissão para editar o comentário de outro usuário");
+            throw new RecursoNaoEncontradoExcecao("Comentário não encontrado");
         }
 
         if (!temNovoTexto && !temNovaNota) {
@@ -81,7 +78,7 @@ public class ComentarioServico {
         boolean ehModeracao = papelUsuario == PapelUsuario.MODERADOR || papelUsuario == PapelUsuario.ADMINISTRADOR;
 
         if (!ehAutor && !ehModeracao) {
-            throw new RegraDeNegocioExcecao("Você não tem permissão para remover comentário de outro usuario");
+            throw new RecursoNaoEncontradoExcecao("Comentário não encontrado");
         }
 
         comentario.marcarComoDeletado();

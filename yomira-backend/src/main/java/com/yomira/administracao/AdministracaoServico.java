@@ -3,6 +3,9 @@ package com.yomira.administracao;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -69,6 +72,16 @@ public class AdministracaoServico {
         ModoOperacaoPlataforma modoAnterior = config.getModoOperacaoPlataforma();
         config.alterarModo(dados.modo(), adminResponsavel.getId());
         this.modoEmCache = dados.modo();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == TransactionSynchronization.STATUS_ROLLED_BACK) {
+                        modoEmCache = null;
+                    }
+                }
+            });
+        }
 
         registrarAuditoria(
                 adminResponsavel.getId(),

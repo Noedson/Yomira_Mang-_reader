@@ -14,8 +14,8 @@
 - **Stack Base:** Monólito Modular em **Java 21 LTS** com **Spring Boot `4.1.3`** e Maven Wrapper (`mvnw.cmd`).
 - **Zero Lombok:** Proibido usar Lombok. Utilize `record` nativo para DTOs imutáveis e código explícito nas entidades JPA (evitando armadilhas de `equals/hashCode` e `LazyInitializationException`).
 - **Pacote Base e Linguagem Ubíqua:** `com.yomira` com nomes de domínio em português (sem acentos em pacotes):
-  - *Implementados (`V1`–`V10`):* `compartilhado`, `identidade`, `catalogo`, `capitulo`, `leitura`, `biblioteca`, `comentarios`, `notificacoes`, `administracao`.
-  - *Em evolução (`V11+`):* `scan` (grupos de tradução, co-liderança, convites, parcerias *Joints*, anuência de operações vitais, transferências e custódia de obras).
+  - *Implementados (`V1`–`V11`):* `compartilhado`, `identidade`, `catalogo`, `capitulo`, `leitura`, `biblioteca`, `comentarios`, `notificacoes`, `administracao`.
+  - *Em evolução (`V12+`):* `scan` (grupos de tradução, co-liderança, convites, parcerias *Joints*, anuência de operações vitais, transferências e custódia de obras).
 - **Encapsulamento e Grafo Acíclico (*DAG*):**
   - Manter pacote plano por módulo com interfaces `*Repositorio` **sem `public` (*package-private*)**.
   - Comunicação entre módulos **exclusivamente via `@Service` público** ou eventos transacionais (`ApplicationEventPublisher`), proibindo dependências circulares.
