@@ -154,12 +154,24 @@ A arquitetura assume que atacantes usarão tanto **extensões de navegador** (ro
 - **Rastreabilidade Forense por Pessoa Física:** Todo capítulo publicado por Scan ou parceria grava obrigatoriamente `enviado_por_usuario_id` (identificando o indivíduo responsável pelo upload).
 - **Evolução de Notificações:** Inclusão dos tipos `'CONVITE_SCAN'` e `'GOVERNANCA_SCAN'` na `CHECK constraint` de `notificacoes`.
 
-### 5.3. Decisões de Produto a Confirmar antes de Escrever a Migração `V12`
-1. **Quórum da Anuência entre Co-Líderes:** Exigir **unanimidade** dos líderes ativos da Scan ou **maioria** para aprovar transferência de obra / encerramento da Scan? *(Recomendação: Unanimidade dos líderes ativos).*
-2. **Titularidade em Parcerias (*Joints*):** Diferenciar **Scan `TITULAR`** + **Scan(s) `PARCEIRA`(s)** em `obras_scans` ou co-propriedade igualitária? *(Recomendação: `TITULAR` + `PARCEIRA`).*
-3. **Saída ou Suspensão de Líder:** Recalcular/invalidar aprovações pendentes afetadas e exigir substituição prévia se for o último líder ativo.
-4. **Encerramento Voluntário da Scan:** Cancelar convites pendentes, desfazer parcerias secundárias e transferir obras exclusivas para custódia do Yomira (`disponivel_adocao = true`), mantendo capítulos existentes legíveis.
-5. **Publicação em Obras com Parceria:** Permitir que membros autorizados tanto da Scan `TITULAR` quanto das Scans `PARCEIRA`s ativas publiquem capítulos, registrando a(s) Scan(s) creditada(s) e `enviado_por_usuario_id`.
+### 5.3. Decisões de Produto Confirmadas pelo Noedson para a Migração `V12` (Pronto para Codificar)
+1. **Quórum da Anuência entre Co-Líderes (Maioria Qualificada de `2/3`):**
+   - Operações vitais da Scan (**transferência de obra** ou **encerramento voluntário da Scan**) exigem aprovação de **pelo menos `2/3` (dois terços) dos líderes ativos** (`usuario.isAtivo() == true`) da Scan, arredondado para cima: `quorumMinimo = ceil((totalLideresAtivos * 2.0) / 3.0)` — ou, em aritmética inteira exata no Java, `(totalLideresAtivos * 2 + 2) / 3`.
+   - *Exemplos práticos da fórmula:*
+     - `1` líder ativo → precisa de `1` aprovação (a própria criação da operação já a aprova instantaneamente).
+     - `2` líderes ativos → precisa de `2` aprovações (`ceil(4/3) = 2`).
+     - `3` líderes ativos → precisa de `2` aprovações (`2/3`).
+     - `4` líderes ativos → precisa de `3` aprovações (`ceil(8/3) = 3`).
+2. **Titularidade em Parcerias (*Joints* — `TITULAR` + `PARCEIRA`):**
+   - Na tabela `obras_scans`, toda obra vinculada a Scan possui **no máximo 1 Scan `TITULAR`** (`UNIQUE (obra_id) WHERE tipo_vinculo = 'TITULAR'`) — detentora da custódia, responsável por iniciar transferências, desativar a obra ou convidar/remover Scans **`PARCEIRA`s**.
+   - Pode haver **0 ou mais Scans `PARCEIRA`s** na mesma obra, cujos membros autorizados (`LIDER`, `MODERADOR`, `UPLOADER`) também podem publicar capítulos naquela obra em conjunto.
+3. **Saída ou Suspensão de Líder e Invariante do Último Líder:**
+   - Uma Scan ativa nunca pode cair para `0` líderes ativos (protegida com `SELECT ... FOR UPDATE` / `PESSIMISTIC_WRITE` na linha da `Scan`); o último líder ativo deve promover outro membro antes de sair ou encerrar a Scan.
+   - Se um líder sair ou for suspenso globalmente, o quórum de aprovações pendentes é reavaliado apenas sobre os líderes com conta global ativa.
+4. **Encerramento Voluntário ou Banimento da Scan:**
+   - Cancela convites pendentes, encerra vínculos de parceria (`PARCEIRA`) e transfere obras onde a Scan era `TITULAR` para a guarda do Yomira (`disponivel_adocao = true`), mantendo todos os capítulos existentes intactos e legíveis.
+5. **Estratégia de Object Storage (Pós-Scans):**
+   - Para desenvolvimento local sem custo de cartão: container **MinIO** (100% compatível com a API AWS S3, rodando no nosso `docker-compose.yml` com custo zero) e, para deploy na nuvem, **Cloudflare R2** (10 GB gratuitos/mês e **zero taxa de tráfego/egress**, ideal para leitor de mangás com alto consumo de banda de imagens).
 
 ---
 

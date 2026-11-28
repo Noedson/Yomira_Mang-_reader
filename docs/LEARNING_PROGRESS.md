@@ -203,8 +203,10 @@
   - DTOs administrativos, `AdministracaoServico.java`, `FiltroModoPlataforma.java`, `AdministracaoController.java`, regras RBAC em `ConfiguracaoDeSeguranca.java` e `AdministracaoControllerTests.java` (`BUILD SUCCESS` — 33/33 testes).
 - **Fase 11.5 (Concluída — Correções da Auditoria Pré-Scans):**
   - `V11__blindagem_auditoria_e_indices.sql` (trigger PL/pgSQL `trg_logs_auditoria_admin_imutavel` bloqueando `UPDATE`/`DELETE` em `logs_auditoria_admin` + índices `idx_biblioteca_obra_id`, `idx_progresso_obra_id` e `idx_comentarios_usuario_id`).
-  - Encapsulamento *package-private* em `LogAuditoriaAdminRepositorio.java`, limpeza de injeção morta em `BibliotecaController.java`, correção de JSON RFC 9457 em `FiltroModoPlataforma.java`, cache `volatile` de modo + proteções de hierarquia/data em `AdministracaoServico.java`.
-  - Novos `@ExceptionHandler` (`400`, `409`, `413`) em `TratadorGlobalDeExcecoes.java`, blindagem anti-scraping (`page <= 20` e busca >= 3 chars) em `ObraServico.java`, trava *Anti-Nuke* de páginas em `CapituloServico.java` e remoção do arquivo órfão `.code-workspace`.
+  - Encapsulamento *package-private* em `LogAuditoriaAdminRepositorio.java`, limpeza de injeção morta em `BibliotecaController.java`, correção de JSON RFC 9457 em `FiltroModoPlataforma.java`, cache `volatile` de modo com invalidação em rollback (`afterCompletion(STATUS_ROLLED_BACK)`) + proteções de hierarquia/data em `AdministracaoServico.java`.
+  - `ConfigurcaoFiltrosIdentidade.java` desabilitando o auto-registro duplicado do `FiltroAutenticacaoJwt` no container Servlet (`FilterRegistrationBean.setEnabled(false)`).
+  - Blindagem Anti-IDOR discreta (`404 Not Found`) em `ComentarioServico.editar` e `deletar`.
+  - Novos `@ExceptionHandler` (`400`, `409` incluindo `ObjectOptimisticLockingFailureException`, `413`) com chave `"timestamp"` padronizada em `TratadorGlobalDeExcecoes.java`, blindagem anti-scraping (`page <= 20` e busca >= 3 chars) em `ObraServico.java`, trava *Anti-Nuke* de páginas e disparo de notificação somente após publicação das páginas em `CapituloServico.java`.
 
 ---
 
@@ -261,9 +263,9 @@
 ## ⚠️ Problemas ou Pendências
 - **Em andamento — Fase 12: Módulo `com.yomira.scan` (Sistema de Scans e Publicação Contextual):**
   - **Regras de Domínio Fechadas:**
-    1. **Co-liderança permitida na mesma Scan:** Uma Scan pode ter **2 ou mais `LIDER`es** simultâneos (invariante: nunca pode cair para 0 líderes ativos, e um co-líder não expulsa outro co-líder unilateralmente).
+    1. **Co-liderança permitida na mesma Scan + Quórum de `2/3`:** Uma Scan pode ter **2 ou mais `LIDER`es** simultâneos (invariante: nunca pode cair para 0 líderes ativos com lock pessimista `PESSIMISTIC_WRITE`, e um co-líder não expulsa outro co-líder unilateralmente). Operações vitais (transferência de obra e encerramento da Scan) exigem anuência de **`2/3` dos líderes ativos** (`(totalLideresAtivos * 2 + 2) / 3`).
     2. **Limite de 1 Liderança por Usuário:** Cada usuário só pode ser `LIDER` de **1 Scan** por vez (`UNIQUE (usuario_id) WHERE papel = 'LIDER'`), mas pode participar livremente como `MODERADOR` ou `UPLOADER` convidado em outras Scans.
-    3. **Propriedade Única da Obra + Transferência com Aceite:** Cada obra pertence a no máximo 1 Scan (`obras.scan_id`, ou `NULL` se oficial da Yomira). Um `LIDER` da Scan origem pode enviar uma proposta de transferência para outra Scan ativa, que só se efetiva após o **aceite** de um `LIDER` da Scan destino (`UNIQUE (obra_id) WHERE status = 'PENDENTE'`).
+    3. **Titularidade (`TITULAR` + `PARCEIRA`) e Transferência com Aceite:** Na tabela `obras_scans`, cada obra de Scan tem no máximo **1 Scan `TITULAR`** (`UNIQUE (obra_id) WHERE tipo_vinculo = 'TITULAR'`) e 0..N Scans `PARCEIRA`s (*Joints*). A transferência de titularidade exige anuência de `2/3` dos líderes da Scan origem + **aceite** da liderança da Scan destino.
     4. **Proteção Anti-Sabotagem (*Anti-Nuke*) e Tag de Obra Desativada:** Somente a Moderação Global (`MODERADOR`/`ADMINISTRADOR` da plataforma) pode remover definitivamente obras ou capítulos. A liderança/moderação da Scan pode apenas **desativar** a obra (`ativa = false`), ocultando-a do público comum mas mantendo-a visível para a Moderação Global com `tagStatus = "OBRA_DESATIVADA"` para alerta no Frontend.
-  - **Próximo passo:** Criar `com.yomira.scan` e a migração `V12__criar_sistema_scans_e_vinculos.sql`.
+  - **Próximo passo (Na próxima sessão):** Criar `com.yomira.scan` e a migração `V12__criar_sistema_scans_e_vinculos.sql`.
 - *(Futuro)* Refresh Token + Cache Redis, integração real com Object Storage (S3/R2) e Frontend Web.
