@@ -1,10 +1,9 @@
 package com.yomira.administracao;
 
 import java.io.IOException;
-import java.net.Authenticator;
+
 import java.nio.charset.StandardCharsets;
 
-import org.springframework.boot.actuate.endpoint.SecurityContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -107,7 +106,7 @@ public class FiltroModoPlataforma extends OncePerRequestFilter {
                 {
                     "title": "Plataforma em modo restrito",
                     "status": 403,
-                    "detail": O acesso atual à plataforma está limitado pelo modo %s."
+                    "detail": "O acesso atual à plataforma está limitado pelo modo %s."
                 }
                 """.formatted(modo.name());
 

@@ -24,13 +24,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 @RequestMapping("/api/v1/bibliotecas")
 public class BibliotecaController {
 
-    private final ItemBibliotecaRepositorio itemBibliotecaRepositorio;
     private final BibliotecaServico bibliotecaServico;
 
-    public BibliotecaController(BibliotecaServico bibliotecaServico,
-            ItemBibliotecaRepositorio itemBibliotecaRepositorio) {
+    public BibliotecaController(BibliotecaServico bibliotecaServico) {
         this.bibliotecaServico = bibliotecaServico;
-        this.itemBibliotecaRepositorio = itemBibliotecaRepositorio;
     }
 
     @PutMapping("/obras/{obraId}")

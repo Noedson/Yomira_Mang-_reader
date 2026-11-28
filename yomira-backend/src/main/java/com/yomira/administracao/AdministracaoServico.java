@@ -1,5 +1,6 @@
 package com.yomira.administracao;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -22,6 +23,7 @@ public class AdministracaoServico {
     private final LogAuditoriaAdminRepositorio auditoriaRepositorio;
     private final UsuarioServico usuarioServico;
     private final NotificacoesServico notificacoesServico;
+    private volatile ModoOperacaoPlataforma modoEmCache;
 
     public AdministracaoServico(
             ConfiguracaoPlataformaRepositorio configuracaoRepositorio,
@@ -36,9 +38,17 @@ public class AdministracaoServico {
 
     @Transactional(readOnly = true)
     public ModoOperacaoPlataforma obterModoAtual() {
-        return configuracaoRepositorio.findById(ConfiguracaPlataforma.ID_UNICO)
+        ModoOperacaoPlataforma cache = this.modoEmCache;
+        if (cache != null) {
+            return cache;
+        }
+
+        ModoOperacaoPlataforma modoDoBanco = configuracaoRepositorio.findById(ConfiguracaPlataforma.ID_UNICO)
                 .map(ConfiguracaPlataforma::getModoOperacaoPlataforma)
                 .orElse(ModoOperacaoPlataforma.LIVRE);
+
+        this.modoEmCache = modoDoBanco;
+        return modoDoBanco;
     }
 
     @Transactional(readOnly = true)
@@ -58,6 +68,7 @@ public class AdministracaoServico {
 
         ModoOperacaoPlataforma modoAnterior = config.getModoOperacaoPlataforma();
         config.alterarModo(dados.modo(), adminResponsavel.getId());
+        this.modoEmCache = dados.modo();
 
         registrarAuditoria(
                 adminResponsavel.getId(),
@@ -134,6 +145,19 @@ public class AdministracaoServico {
             DadosAlteracaoPapel dados) {
         validarNaoAutoModificacao(adminResponsavel, alvoId, "Você não pode alterar o próprio papel.");
         DadosUsuarioAdminResposta alvo = usuarioServico.buscarParaAdministracao(alvoId);
+        if (alvo.papel() == PapelUsuario.ADMINISTRADOR) { // * Não sei se o
+                                                          // moderador pode
+                                                          // mudar papel (vou
+                                                          // deixar como
+                                                          // segurança (ou
+                                                          // talvez vamos ter
+                                                          // um papel acima do
+                                                          // admistrador (Dono
+                                                          // ou
+                                                          // Desenvolvedor)))
+                                                          // */
+            throw new RegraDeNegocioExcecao("Não é permitido alterar o rebaixar o papel do Outro Administrador");
+        }
 
         DadosUsuarioAdminResposta atualizado = usuarioServico.alterarPapel(alvoId, dados.novoPapel());
 
@@ -151,6 +175,9 @@ public class AdministracaoServico {
             Usuario adminResponsavel,
             UUID alvoId,
             DadosConcessaoApoio dados) {
+        if (dados.apoiadorAte() != null && dados.apoiadorAte().isBefore(Instant.now())) {
+            throw new RegraDeNegocioExcecao("A data de expiração do apoio deve ser uma data futura.");
+        }
         DadosUsuarioAdminResposta atualizado = usuarioServico.definirApoiadorAte(alvoId, dados.apoiadorAte());
 
         String descricaoApoio = (dados.apoiadorAte() != null)

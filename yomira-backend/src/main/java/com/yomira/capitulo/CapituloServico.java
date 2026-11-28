@@ -48,8 +48,6 @@ public class CapituloServico {
 
         Capitulo capituloSalvo = capituloRepositorio.save(novoCapitulo);
 
-        notificacoesServico.notificarNovoCapitulo(obraId, capituloSalvo.getNumero(), capituloSalvo.getTitulo());
-
         return DadosCapituloResposta.resposta(capituloSalvo);
 
     }
@@ -58,6 +56,11 @@ public class CapituloServico {
     public DadosCapituloResposta enviarPaginas(UUID capituloId, List<MultipartFile> arquivisPaginas) {
         Capitulo capitulo = capituloRepositorio.findById(capituloId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capitulo não Encontrado"));
+
+        if (!capitulo.getPaginas().isEmpty()) {
+            throw new RegraDeNegocioExcecao(
+                    "Este capítulo já possui páginas publicadas e não pode ser sobrescrito.");
+        }
 
         if (arquivisPaginas == null || arquivisPaginas.isEmpty()) {
             throw new RegraDeNegocioExcecao("É necessário enviar pelo menos um arquivo de pagina");
@@ -76,6 +79,10 @@ public class CapituloServico {
         }
 
         capitulo.definirPaginas(processarPaginas);
+        notificacoesServico.notificarNovoCapitulo(
+                capitulo.getObraId(),
+                capitulo.getNumero(),
+                capitulo.getTitulo());
         return DadosCapituloResposta.resposta(capitulo);
     }
 

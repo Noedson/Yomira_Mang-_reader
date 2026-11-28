@@ -83,6 +83,14 @@ public class ObraServico {
     @Transactional(readOnly = true)
     public Page<DadoObraResposta> listar(String termoBusca, String generoSlug, Pageable paginacao) {
 
+        if (paginacao.getPageNumber() > 20) {
+            throw new RegraDeNegocioExcecao("Limite de Pagina profunda atingido. Utilize os filtros de busca");
+        }
+
+        if (termoBusca != null && !termoBusca.isBlank() && termoBusca.trim().length() < 3) {
+            throw new RegraDeNegocioExcecao("O termo de busca deve possuir pelo menos 3 caracteres");
+        }
+
         if (generoSlug != null && !generoSlug.isBlank()) {
             return obraRepositorio.findByGenerosSlugIgnoreCase(generoSlug.trim(), paginacao)
                     .map(DadoObraResposta::resposta);

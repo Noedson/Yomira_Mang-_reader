@@ -11,6 +11,11 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+
 //import do java
 import java.time.Instant;
 import java.util.Map;
@@ -79,6 +84,43 @@ public class TratadorGlobalDeExcecoes {
         ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
         problema.setTitle("Falha de Autenticação");
         problema.setProperty("timestamp", Instant.now());
+        return problema;
+    }
+
+    // 6. Conflito de Integridade / Concorrencia no banco (UNIQUE / CHECK) -> HTTP
+    // 409
+    @ExceptionHandler(DataIntegrityViolationException.class)
+
+    public ProblemDetail tratadorConflitoIntegridade(DataIntegrityViolationException ex) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT,
+                "A operação entrou em conflito com um registro já existente");
+        problema.setTitle("CONFLITO DE DADOS!!!");
+        problema.setProperty("timestap", Instant.now());
+        return problema;
+    }
+
+    // 7. JSON malformado, Enum invalido ou UUID inválido na URL -> HTTP 400
+    @ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class })
+    public ProblemDetail tratarRequisicaoMalFormada(Exception ex) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "O formato da requisição ou dos parametros informados é invalido");
+        problema.setTitle("Requisição Invalida");
+        problema.setProperty("timestamp", Instant.now());
+        return problema;
+    }
+
+    // 8. Upload excedendo o limite máximo permitido -> HTTP 413
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+
+    public ProblemDetail tratarUploadAcimaDoLimite(
+            MaxUploadSizeExceededException ex) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(
+                HttpStatus.PAYLOAD_TOO_LARGE,
+                "O arquivo é muito grando");
+        problema.setTitle("Arquivo grande demais");
+        problema.setProperty("Data e hora", Instant.now());
         return problema;
     }
 }

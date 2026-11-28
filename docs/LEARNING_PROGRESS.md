@@ -117,6 +117,13 @@
     - Diferença entre validação sintática (`@NotBlank` no DTO) e validação contextual no serviço: `MODERADOR` é obrigado a justificar suspensões/reativações (`422`), enquanto `ADMINISTRADOR` possui soberania para suspender sem motivo (`@RequestBody(required = false)`).
     - Prevenção da armadilha do `@Component` em filtros Spring Boot: registro explícito de `new FiltroModoPlataforma(...)` via `.addFilterAfter(..., FiltroAutenticacaoJwt.class)` garantindo que o usuário já esteja autenticado no `SecurityContextHolder` antes de avaliar os 4 modos (`LIVRE`, `RESTRITO`, `SUPER_RESTRITO`, `HIPER_RESTRITO`) e mantendo `/login` e `/actuator/health` sempre abertos contra *Deadlock Operacional*, além de sempre usar `return;` após `filterChain.doFilter(...)`.
 
+### Fase 11.5 — Auditoria Técnica Pré-Produção e Blindagem Forense (`V11`)
+29. **Triagem Crítica de Auditoria, Imutabilidade no PostgreSQL (Triggers) e Consistência de Cache em Memória:**
+    - Triagem técnica separando achados reais de falsos positivos (descartando recomendações fora de contexto como `FetchType.EAGER` em coleções JPA).
+    - **Imutabilidade em Duas Camadas (`V11`):** Além do `updatable = false` no Hibernate, criação da trigger `trg_logs_auditoria_admin_imutavel` (`BEFORE UPDATE OR DELETE ON logs_auditoria_admin`) em PL/pgSQL garantindo que nem conexões diretas ao banco possam adulterar ou apagar a trilha forense administrativa, somada a índices de performance nas chaves estrangeiras `itens_biblioteca(obra_id)`, `progresso_leitura(obra_id)` e `comentarios(usuario_id)`.
+    - **Cache `volatile` e Isolamento Transacional:** Cache em memória `private volatile ModoOperacaoPlataforma modoEmCache` no `AdministracaoServico` para eliminar queries repetitivas ao banco a cada requisição HTTP no `FiltroModoPlataforma`, aprendendo na prática como o rollback de testes `@Transactional` desfaz alterações no PostgreSQL mas não reverte variáveis em memória na JVM (*Dirty Cache*).
+    - **Blindagem de Contratos REST, Anti-Scraping e Anti-Nuke:** Tratamento explícito RFC 9457 (`ProblemDetail`) para `DataIntegrityViolationException` (`409 Conflict`), payloads malformados (`400 Bad Request`) e uploads acima do limite (`413 Payload Too Large`); teto de paginação profunda (`page <= 20`) e busca mínima de 3 caracteres em `ObraServico.listar`; proteção contra rebaixamento entre Administradores, bloqueio de datas passadas em `apoiadorAte` e trava *Anti-Nuke* em `CapituloServico.enviarPaginas` impedindo sobrescrita de capítulos já publicados.
+
 ---
 
 ## 🛠️ O que foi Implementado
@@ -194,6 +201,10 @@
   - `DadosUsuarioAdminResposta.java` e contratos administrativos encapsulados em `UsuarioServico.java` + suporte `apoiadorAte` em `Usuario.java`.
   - `ModoOperacaoPlataforma.java` (`LIVRE`, `RESTRITO`, `SUPER_RESTRITO`, `HIPER_RESTRITO`), `TipoAcaoAuditoria.java`, `ConfiguracaPlataforma.java`, `LogAuditoriaAdmin.java` e repositórios *package-private*.
   - DTOs administrativos, `AdministracaoServico.java`, `FiltroModoPlataforma.java`, `AdministracaoController.java`, regras RBAC em `ConfiguracaoDeSeguranca.java` e `AdministracaoControllerTests.java` (`BUILD SUCCESS` — 33/33 testes).
+- **Fase 11.5 (Concluída — Correções da Auditoria Pré-Scans):**
+  - `V11__blindagem_auditoria_e_indices.sql` (trigger PL/pgSQL `trg_logs_auditoria_admin_imutavel` bloqueando `UPDATE`/`DELETE` em `logs_auditoria_admin` + índices `idx_biblioteca_obra_id`, `idx_progresso_obra_id` e `idx_comentarios_usuario_id`).
+  - Encapsulamento *package-private* em `LogAuditoriaAdminRepositorio.java`, limpeza de injeção morta em `BibliotecaController.java`, correção de JSON RFC 9457 em `FiltroModoPlataforma.java`, cache `volatile` de modo + proteções de hierarquia/data em `AdministracaoServico.java`.
+  - Novos `@ExceptionHandler` (`400`, `409`, `413`) em `TratadorGlobalDeExcecoes.java`, blindagem anti-scraping (`page <= 20` e busca >= 3 chars) em `ObraServico.java`, trava *Anti-Nuke* de páginas em `CapituloServico.java` e remoção do arquivo órfão `.code-workspace`.
 
 ---
 
@@ -254,5 +265,5 @@
     2. **Limite de 1 Liderança por Usuário:** Cada usuário só pode ser `LIDER` de **1 Scan** por vez (`UNIQUE (usuario_id) WHERE papel = 'LIDER'`), mas pode participar livremente como `MODERADOR` ou `UPLOADER` convidado em outras Scans.
     3. **Propriedade Única da Obra + Transferência com Aceite:** Cada obra pertence a no máximo 1 Scan (`obras.scan_id`, ou `NULL` se oficial da Yomira). Um `LIDER` da Scan origem pode enviar uma proposta de transferência para outra Scan ativa, que só se efetiva após o **aceite** de um `LIDER` da Scan destino (`UNIQUE (obra_id) WHERE status = 'PENDENTE'`).
     4. **Proteção Anti-Sabotagem (*Anti-Nuke*) e Tag de Obra Desativada:** Somente a Moderação Global (`MODERADOR`/`ADMINISTRADOR` da plataforma) pode remover definitivamente obras ou capítulos. A liderança/moderação da Scan pode apenas **desativar** a obra (`ativa = false`), ocultando-a do público comum mas mantendo-a visível para a Moderação Global com `tagStatus = "OBRA_DESATIVADA"` para alerta no Frontend.
-  - **Próximo passo:** Criar `com.yomira.scan` e a migração `V11__criar_sistema_scans_e_vinculos.sql`.
+  - **Próximo passo:** Criar `com.yomira.scan` e a migração `V12__criar_sistema_scans_e_vinculos.sql`.
 - *(Futuro)* Refresh Token + Cache Redis, integração real com Object Storage (S3/R2) e Frontend Web.
