@@ -242,21 +242,21 @@
   - **Apoiador / Assinante (*Entitlement*):** não é um `PapelUsuario`, pois tem ciclo de vida temporal (expiração/renovação) e pode coexistir com qualquer papel. Os privilégios do apoiador serão discutidos em momento oportuno.
   - **Scans (Escopo Local):** um `LEITOR` pode criar uma Scan (continuando `LEITOR` globalmente) e torna-se `LIDER` dela, podendo convidar membros (participação por convite) e transferir a liderança para outro membro. Papéis internos da Scan (`PapelNaScan` — futuro): `UPLOADER` (cadastra/sobe capítulos pela Scan; solicita edição de metadados ao `MODERADOR` da Scan), `MODERADOR` (da Scan) e `LIDER`.
 
-### 2. Ponto de Retomada para Amanhã — Fase 6: Módulo `capitulo`
-- **O que fechamos hoje (Fase 5 — Módulo `catalogo` 100% concluído):**
-  - Resolução de conflito Git e ajuste do `Normalizer.Form.NFKD` no `ObraServico.gerarSlug`.
-  - Decisão arquitetural por **Gêneros Dinâmicos Curados** (`Genero` + tabela associativa `obras_generos` na migração `V4`) em vez de `Enum` estático, permitindo que `MODERADOR` e `ADMINISTRADOR` cadastrem novos gêneros sem deploy e que `UPLOADER` vincule gêneros existentes às obras.
-  - Implementação do `ArmazenamentoCapaServico` validando **Magic Bytes** binários reais (PNG, JPEG, WebP) e tamanho máximo (5 MB), prevenindo upload de malware/scripts disfarçados de imagem e *Path Traversal*.
-  - Exposição do contrato público `ObraServico.existeObraPorId(UUID)` para comunicação desacoplada entre módulos.
-- **Como retomar amanhã (Fase 6 — Módulo `capitulo`):**
-  1. Garantir que os containers estão rodando (`docker compose up -d`).
-  2. Criar a migração Flyway `V5__criar_tabelas_capitulos_e_paginas.sql`:
-     - Tabela `capitulos` (`id`, `obra_id`, `numero NUMERIC(6,2)` para suportar capítulos fracionários como `10.5`, `titulo`, auditoria `EntidadeBase`, `UNIQUE (obra_id, numero)` e `CHECK (numero >= 0)`).
-     - Tabela `paginas_capitulo` (`capitulo_id`, `ordem INTEGER`, `url_imagem VARCHAR(500)`, chave primária composta `(capitulo_id, ordem)` e `CHECK (ordem >= 1)`).
-  3. Criar a entidade `Capitulo` (guardando `UUID obraId` para manter o desacoplamento do módulo `catalogo`) e o Value Object `@Embeddable PaginaCapitulo`.
-  4. Criar `CapituloRepositorio` (*package-private*), `CapituloServico` (consultando `obraServico.existeObraPorId(obraId)`) e `CapituloController`:
-     - Leitura de capítulos e páginas (`GET`): exigindo usuário autenticado (`authenticated()` — **Visitantes bloqueados!**).
-     - Publicação de capítulos (`POST`): restrita a `UPLOADER`, `MODERADOR` e `ADMINISTRADOR`.
+### 2. Ponto de Retomada para a Próxima Sessão (Aquecimento Pré-V12 + Fase 12: Scans)
+- **Passo 0 — Garantir Ambiente Ativo:**
+  - Subir containers Docker (`docker compose up -d` para `yomira-bancoDeDados-postgresql` e `yomira-redis`).
+- **Passo 1 — Micro-Etapa de Aquecimento Pré-`V12` (Achados Validados de `docs/AUDITORIA_TECNICA_COMPLETA_2026-11-28.md`):**
+  1. **Eliminar N+1 e Vazamento de Páginas em `CapituloServico.listarPorObra` (`ALTO-03`):** Criar `DadosCapituloResumoResposta` (sem a lista `paginas`, expondo apenas metadados/`quantidadePaginas`) para `GET /api/v1/capitulos/obras/{obraId}`, mantendo as páginas apenas em `GET /api/v1/capitulos/{capituloId}` e ocultando capítulos vazios (`0` páginas) para leitores comuns.
+  2. **Migrar `@WithMockUser` para Token JWT Real nos Testes (`Seção E.3`):** Atualizar `ObraControllerTests` e `CapituloControllerTests` para usar autenticação real de `Usuario` antes de introduzirmos `@AuthenticationPrincipal Usuario` nos controllers de catálogo e capítulo na `V12`.
+  3. **Corrigir Filtros Combinados (`MÉDIO-04`):** Permitir combinação simultânea de `titulo` + `genero` em `ObraServico.listar` e de `status` + `apenasFavorito=true` em `BibliotecaServico.listarMinhaBiblioteca`.
+  4. **Bloquear Progresso em Capítulos Vazios (`MÉDIO-05`):** Em `LeituraServico.registrarProgresso`, rejeitar com `422` (`RegraDeNegocioExcecao`) tentativas de marcar leitura quando `totalPaginas == 0`.
+  5. **Ajustes Rápidos de Borda (`MÉDIO-03` e `MÉDIO-09 parcial`):** Incluir `HandlerMethodValidationException` retornando `400 Bad Request` no `TratadorGlobalDeExcecoes` e configurar `spring.servlet.multipart.max-file-size=5MB` e `spring.servlet.multipart.max-request-size=250MB` em `application.properties`.
+- **Passo 2 — Fase 12: Migração `V12__criar_sistema_scans_e_vinculos.sql` e Módulo `com.yomira.scan`:**
+  - Modelar tabelas `scans`, `membros_scans` (`UNIQUE (usuario_id) WHERE papel = 'LIDER'`), `convites_scans`, `obras_scans` (`TITULAR` + `PARCEIRA`), `aprovacoes_scan` e votos (quórum `2/3`: `(totalLideresAtivos * 2 + 2) / 3` com `PESSIMISTIC_WRITE`).
+  - Adicionar colunas forenses e de governança em `obras` (`ativa`, `disponivel_adocao`, `criado_por_usuario_id`) e `capitulos` (`scan_id`, `enviado_por_usuario_id`), além de evoluir `chk_notificacoes_tipo` e `chk_auditoria_acao` e implementar exclusão definitiva restrita à Moderação Global.
+- **Descartados / Adiados Conscientemente da Auditoria:**
+  - *Descartados por conflito arquitetural/UX:* `afterCommit` puro em `modoEmCache` (quebra testes `@Transactional`; mantido `afterCompletion(STATUS_ROLLED_BACK)`), `ON DELETE` em `logs_auditoria_admin` (viola trigger imutável `V11` e trilha forense; LGPD usará anonimização em `usuarios`) e ocultar erro de e-mail duplicado no cadastro sem SMTP.
+  - *Adiados para `P1` (Pré-Produção / Frontend):* Rate Limiting + Redis, `AuthenticationEntryPoint` (`401` vs `403`), paginação das listagens pessoais, Object Storage (MinIO local / Cloudflare R2), perfis `dev`/`prod` e CORS.
 
 ---
 

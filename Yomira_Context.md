@@ -175,9 +175,13 @@ A arquitetura assume que atacantes usarão tanto **extensões de navegador** (ro
 
 ---
 
-## 6. Roadmap Estratégico por Prioridade (Pós-Scans até Lançamento Público)
+## 6. Roadmap Estratégico por Prioridade (Retomada em 4 Dias → Lançamento Público)
 
-- **P0 — Núcleo de Scans e Segurança de Catálogo:** Fechar decisões `5.3`, modelar e validar `V12`, implementar ciclo de vida/membros/convites, integração com catálogo/capítulos, anuências/transferências/encerramento, proteções iniciais anti-scraping (`page <= 20` + busca `>= 3` chars + DTO resumido) e bateria completa de testes de autorização, concorrência e regressão.
+- **P0.1 — Micro-Etapa de Aquecimento Pré-`V12` (Próxima Sessão — ~30 min):**
+  1. Criar `DadosCapituloResumoResposta` em `CapituloServico.listarPorObra` (eliminando N+1 e exposição de todas as páginas na listagem da obra) e ocultar capítulos vazios (`0` páginas) para leitores comuns.
+  2. Migrar `@WithMockUser` para `Usuario` real autenticado em `ObraControllerTests` e `CapituloControllerTests` (preparando para `@AuthenticationPrincipal Usuario`).
+  3. Corrigir filtros combinados (`titulo` + `genero` em `ObraServico.listar`; `status` + `apenasFavorito` em `BibliotecaServico.listarMinhaBiblioteca`), bloquear progresso em capítulos com `0` páginas (`LeituraServico`), tratar `HandlerMethodValidationException` (`400`) e definir `multipart.max-file-size=5MB` / `max-request-size=250MB` em `application.properties`.
+- **P0.2 — Núcleo de Scans e Governança de Catálogo (`V12` — `com.yomira.scan`):** Modelar e validar `V12`, implementar ciclo de vida/membros/convites, co-liderança com `PESSIMISTIC_WRITE`, quórum `2/3` (`(totalLideresAtivos * 2 + 2) / 3`), parcerias `TITULAR` + `PARCEIRA`, autoria física (`criado_por_usuario_id` / `enviado_por_usuario_id`), desativação `OBRA_DESATIVADA`, custódia do Yomira e exclusão definitiva exclusiva da Moderação Global + bateria de testes.
 - **P1 — Contratos OpenAPI, Frontend Web e Infraestrutura de Produção:**
   - Documentação OpenAPI estável e matriz de permissões.
   - **Frontend Web do Yomira** (Área pública → Leitor → Área das Scans → Administração), **proibindo armazenar JWT em `localStorage`** (uso de sessão em memória + cookie `HttpOnly / Secure / SameSite`).
