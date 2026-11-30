@@ -5,9 +5,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
+
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.yomira.identidade.DadosCadastroUsuario;
+import com.yomira.identidade.DadosLoginUsuario;
+import com.yomira.identidade.DadosUsuarioResposta;
+import com.yomira.identidade.PapelUsuario;
+import com.yomira.identidade.UsuarioServico;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,9 +38,23 @@ class ObraControllerTests {
         @Autowired
         private ObraServico obraServico;
 
+        @Autowired
+        private UsuarioServico usuarioServico;
+
+        private String gerarToken(String email, PapelUsuario papel) {
+                DadosUsuarioResposta criado = usuarioServico.cadastrar(
+                                new DadosCadastroUsuario("Usuario Teste", email, "SenhaSegura123!"));
+
+                if (papel != PapelUsuario.LEITOR) {
+                        usuarioServico.alterarPapel(criado.id(), papel);
+                }
+                return usuarioServico.autenticar(
+                                new DadosLoginUsuario(email, "SenhaSegura123!")).accessToken();
+        }
+
         @Test
-        @WithMockUser(roles = "UPLOADER")
         void devePermitirQueUploaderCadastreNovaObraEGereSlugSanitizado() throws Exception {
+                String token = gerarToken("uploader1@yomira.com", PapelUsuario.UPLOADER);
                 String jsonNovaObra = """
                                 {
                                     "titulo": "Solo Leveling: Arise! (2ª Temporada)",
@@ -47,6 +67,7 @@ class ObraControllerTests {
                                 """;
 
                 mockMvc.perform(post("/api/v1/catalogo/obras")
+                                .header("Authorization", "Bearer " + token)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonNovaObra))
                                 .andExpect(status().isCreated())
@@ -60,8 +81,8 @@ class ObraControllerTests {
         }
 
         @Test
-        @WithMockUser(roles = "LEITOR")
         void deveBloquearCadastroDeObraPorLeitorComumCom403Forbidden() throws Exception {
+                String token = gerarToken("leitor@yomira.com", PapelUsuario.LEITOR);
                 String jsonNovaObra = """
                                 {
                                     "titulo": "Obra Não Autorizada",
@@ -71,14 +92,15 @@ class ObraControllerTests {
                                 """;
 
                 mockMvc.perform(post("/api/v1/catalogo/obras")
+                                .header("Authorization", "Bearer " + token)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonNovaObra))
                                 .andExpect(status().isForbidden());
         }
 
         @Test
-        @WithMockUser(roles = "UPLOADER")
         void deveBloquearEdicaoDeMetadadosPorUploaderRespeitandoSegregacaoDeFuncoes() throws Exception {
+                String token = gerarToken("uploader2@yomira.com", PapelUsuario.UPLOADER);
                 DadoObraResposta obraCriada = obraServico.cadastrar(new DadosCadastroObra(
                                 "One Piece",
                                 null,
@@ -99,14 +121,15 @@ class ObraControllerTests {
                                 """;
 
                 mockMvc.perform(put("/api/v1/catalogo/obras/" + obraCriada.id())
+                                .header("Authorization", "Bearer " + token)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonEdicao))
                                 .andExpect(status().isForbidden());
         }
 
         @Test
-        @WithMockUser(roles = "MODERADOR")
         void devePermitirQueModeradorCompleteEAtualizeMetadadosDeObraExistente() throws Exception {
+                String token = gerarToken("moderador@yomira.com", PapelUsuario.MODERADOR);
                 DadoObraResposta obraCriada = obraServico.cadastrar(new DadosCadastroObra(
                                 "Berserk",
                                 null,
@@ -127,6 +150,7 @@ class ObraControllerTests {
                                 """;
 
                 mockMvc.perform(put("/api/v1/catalogo/obras/" + obraCriada.id())
+                                .header("Authorization", "Bearer " + token)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonModeracao))
                                 .andExpect(status().isOk())
@@ -161,15 +185,15 @@ class ObraControllerTests {
         }
 
         @Test
-        @WithMockUser(roles = "MODERADOR")
         void devePermitirQueModeradoresCrieGenerosEVinculeAObra() throws Exception {
+                String token = gerarToken("moderador2@yomira.com", PapelUsuario.MODERADOR);
                 String jsonGenero = """
                                 {
                                         "nome": "Fantasia Sombria"
                                 }
                                 """;
                 mockMvc.perform(post("/api/v1/catalogo/obras/generos")
-                                .contentType(MediaType.APPLICATION_JSON)
+                                .contentType(MediaType.APPLICATION_JSON).header("Authorization", "Bearer " + token)
                                 .content(jsonGenero))
                                 .andExpect(status().isCreated())
                                 .andExpect(jsonPath("$.nome").value("Fantasia Sombria"))
@@ -185,7 +209,7 @@ class ObraControllerTests {
 
                 String jsonIdsGeneros = "[\"" + generoAction.id() + "\"]";
                 mockMvc.perform(put("/api/v1/catalogo/obras/" + obra.id() + "/generos")
-                                .contentType(MediaType.APPLICATION_JSON)
+                                .contentType(MediaType.APPLICATION_JSON).header("Authorization", "Bearer " + token)
                                 .content(jsonIdsGeneros))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.generos[0].nome").value("Ação"))
@@ -193,8 +217,8 @@ class ObraControllerTests {
         }
 
         @Test
-        @WithMockUser(roles = "UPLOADER")
         void deveAceitarCapaPngValidadeERejeitarArquivoMaliciosoDisfarcadoDePng() throws Exception {
+                String token = gerarToken("uploader3@yomira.com", PapelUsuario.UPLOADER);
                 DadoObraResposta obra = obraServico.cadastrar(new DadosCadastroObra(
                                 "Hunter x Hunter",
                                 null,
@@ -212,7 +236,7 @@ class ObraControllerTests {
                                 MediaType.IMAGE_PNG_VALUE,
                                 bytesPngValido);
                 mockMvc.perform(multipart(HttpMethod.PATCH, "/api/v1/catalogo/obras/" + obra.id() + "/capa")
-                                .file(arquivoPngReal))
+                                .file(arquivoPngReal).header("Authorization", "Bearer " + token))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.urlCapa",
                                                 containsString("https://cdn.yomira.com/capas/" + obra.id() + "/")))
@@ -225,7 +249,7 @@ class ObraControllerTests {
                                 MediaType.IMAGE_PNG_VALUE,
                                 "<script>alert('xss')</script>".getBytes());
                 mockMvc.perform(multipart(HttpMethod.PATCH, "/api/v1/catalogo/obras/" + obra.id() + "/capa")
-                                .file(arquivoMalicioso))
+                                .file(arquivoMalicioso).header("Authorization", "Bearer " + token))
                                 .andExpect(status().isUnprocessableEntity())
                                 .andExpect(jsonPath("$.status").value(422));
         }
