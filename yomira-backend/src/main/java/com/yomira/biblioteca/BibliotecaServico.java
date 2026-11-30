@@ -49,9 +49,12 @@ public class BibliotecaServico {
 
         if (Boolean.TRUE.equals(apenasFavorito) && status != null) {
 
-            itemBibliotecaRepositorio.findByUsuarioAndStatusFavoritoTrueOrderByAtualizadoEmDesc(usuarioId, status);
+            itens = itemBibliotecaRepositorio.findByUsuarioIdAndStatusAndFavoritoTrueOrderByAtualizadoEmDesc(usuarioId,
+                    status);
 
         } else if (Boolean.TRUE.equals(apenasFavorito)) {
+            itens = itemBibliotecaRepositorio.findByUsuarioIdAndFavoritoTrueOrderByAtualizadoEmDesc(usuarioId);
+        } else if (status != null) {
             itens = itemBibliotecaRepositorio.findByUsuarioIdAndStatusOrderByAtualizadoEmDesc(usuarioId, status);
         } else {
             itens = itemBibliotecaRepositorio.findByUsuarioIdOrderByAtualizadoEmDesc(usuarioId);

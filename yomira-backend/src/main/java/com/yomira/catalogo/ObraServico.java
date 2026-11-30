@@ -86,6 +86,10 @@ public class ObraServico {
         boolean temBusca = termoBusca != null && !termoBusca.isBlank();
         boolean temGenero = generoSlug != null && !generoSlug.isBlank();
 
+        if (paginacao.getPageNumber() > 20) {
+            throw new RegraDeNegocioExcecao("Limite Atingido!!");
+        }
+
         if (temBusca && termoBusca.trim().length() < 3) {
 
             throw new RegraDeNegocioExcecao("O termo de busca deve possuir 3 caracteres");
@@ -93,7 +97,7 @@ public class ObraServico {
         }
 
         if (temBusca && temGenero) {
-            obraRepositorio.findByTituloContainingIgnoreCaseAndGenerosSlugIgnoreCase(termoBusca.trim(),
+            return obraRepositorio.findByTituloContainingIgnoreCaseAndGenerosSlugIgnoreCase(termoBusca.trim(),
                     generoSlug.trim(), paginacao).map(DadoObraResposta::resposta);
 
         }

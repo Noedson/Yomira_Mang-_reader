@@ -87,14 +87,14 @@ public class CapituloServico {
     }
 
     @Transactional(readOnly = true)
-    public List<DadosCapituloResposta> listarPorObra(UUID obraId) {
+    public List<DadosCapituloResumoResposta> listarPorObra(UUID obraId) {
         if (!obraServico.existeObraPorId(obraId)) {
             throw new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo");
         }
 
         return capituloRepositorio.findByObraIdOrderByNumeroAsc(obraId)
                 .stream()
-                .map(DadosCapituloResposta::resposta)
+                .map(DadosCapituloResumoResposta::resposta)
                 .toList();
 
     }

@@ -54,7 +54,7 @@ public class CapituloController {
     }
 
     @GetMapping("/obras/{obraId}")
-    public ResponseEntity<List<DadosCapituloResposta>> listarPorObra(
+    public ResponseEntity<List<DadosCapituloResumoResposta>> listarPorObra(
             @PathVariable UUID obraId) {
         return ResponseEntity.ok(capituloServico.listarPorObra(obraId));
     }
