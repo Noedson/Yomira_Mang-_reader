@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly ca_bundle="/etc/ssl/certs/ca-certificates.crt"
+readonly truststore_dir="${HOME}/.cache/figma-make"
+readonly truststore="${truststore_dir}/yomira-cacerts"
+
+[[ -r "${ca_bundle}" ]] || {
+  echo "System CA bundle not found at ${ca_bundle}" >&2
+  exit 1
+}
+
+if [[ -s "${truststore}" ]]; then
+  exit 0
+fi
+
+mkdir -p "${truststore_dir}"
+temp_dir="$(mktemp -d)"
+trap 'rm -rf "${temp_dir}"' EXIT
+
+awk -v directory="${temp_dir}" '
+  /-----BEGIN CERTIFICATE-----/ { certificate += 1 }
+  certificate > 0 {
+    file = sprintf("%s/certificate-%04d.pem", directory, certificate)
+    print > file
+  }
+' "${ca_bundle}"
+
+for certificate in "${temp_dir}"/certificate-*.pem; do
+  alias_name="$(basename "${certificate}" .pem)"
+  keytool -importcert \
+    -noprompt \
+    -trustcacerts \
+    -alias "${alias_name}" \
+    -file "${certificate}" \
+    -keystore "${temp_dir}/cacerts" \
+    -storepass changeit >/dev/null
+done
+
+mv "${temp_dir}/cacerts" "${truststore}"
