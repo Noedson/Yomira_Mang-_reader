@@ -46,9 +46,12 @@ public class BibliotecaServico {
             StatusBiblioteca status,
             Boolean apenasFavorito) {
         List<ItemBiblioteca> itens;
-        if (Boolean.TRUE.equals(apenasFavorito)) {
-            itens = itemBibliotecaRepositorio.findByUsuarioIdAndFavoritoTrueOrderByAtualizadoEmDesc(usuarioId);
-        } else if (status != null) {
+
+        if (Boolean.TRUE.equals(apenasFavorito) && status != null) {
+
+            itemBibliotecaRepositorio.findByUsuarioAndStatusFavoritoTrueOrderByAtualizadoEmDesc(usuarioId, status);
+
+        } else if (Boolean.TRUE.equals(apenasFavorito)) {
             itens = itemBibliotecaRepositorio.findByUsuarioIdAndStatusOrderByAtualizadoEmDesc(usuarioId, status);
         } else {
             itens = itemBibliotecaRepositorio.findByUsuarioIdOrderByAtualizadoEmDesc(usuarioId);

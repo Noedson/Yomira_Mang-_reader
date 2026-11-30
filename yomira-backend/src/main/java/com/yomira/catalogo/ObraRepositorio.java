@@ -25,6 +25,9 @@ interface ObraRepositorio extends JpaRepository<Obra, UUID> {
 
     Page<Obra> findByTituloContainingIgnoreCase(String titulo, Pageable pageable);
 
+    Page<Obra> findByTituloContainingIgnoreCaseAndGenerosSlugIgnoreCase(String titulo, String generoSlug,
+            Pageable pageable);
+
     Optional<Obra> findBySlugIgnoreCase(String slug);
 
     Page<Obra> findByGenerosSlugIgnoreCase(String generoSlug, Pageable pageable);

@@ -83,26 +83,37 @@ public class ObraServico {
     @Transactional(readOnly = true)
     public Page<DadoObraResposta> listar(String termoBusca, String generoSlug, Pageable paginacao) {
 
-        if (paginacao.getPageNumber() > 20) {
-            throw new RegraDeNegocioExcecao("Limite de Pagina profunda atingido. Utilize os filtros de busca");
+        boolean temBusca = termoBusca != null && !termoBusca.isBlank();
+        boolean temGenero = generoSlug != null && !generoSlug.isBlank();
+
+        if (temBusca && termoBusca.trim().length() < 3) {
+
+            throw new RegraDeNegocioExcecao("O termo de busca deve possuir 3 caracteres");
+
         }
 
-        if (termoBusca != null && !termoBusca.isBlank() && termoBusca.trim().length() < 3) {
-            throw new RegraDeNegocioExcecao("O termo de busca deve possuir pelo menos 3 caracteres");
+        if (temBusca && temGenero) {
+            obraRepositorio.findByTituloContainingIgnoreCaseAndGenerosSlugIgnoreCase(termoBusca.trim(),
+                    generoSlug.trim(), paginacao).map(DadoObraResposta::resposta);
+
         }
 
-        if (generoSlug != null && !generoSlug.isBlank()) {
+        if (temBusca) {
+
+            return obraRepositorio.findByTituloContainingIgnoreCase(termoBusca.trim(), paginacao)
+                    .map(DadoObraResposta::resposta);
+
+        }
+
+        if (temGenero) {
+
             return obraRepositorio.findByGenerosSlugIgnoreCase(generoSlug.trim(), paginacao)
                     .map(DadoObraResposta::resposta);
+
         }
 
-        if (termoBusca == null || termoBusca.isBlank()) {
-            return obraRepositorio.findAll(paginacao)
-                    .map(DadoObraResposta::resposta);
-        }
+        return obraRepositorio.findAll(paginacao).map(DadoObraResposta::resposta);
 
-        return obraRepositorio.findByTituloContainingIgnoreCase(termoBusca.trim(), paginacao)
-                .map(DadoObraResposta::resposta);
     }
 
     @Transactional(readOnly = true)

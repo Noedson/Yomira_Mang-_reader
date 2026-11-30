@@ -15,6 +15,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -91,7 +92,9 @@ public class TratadorGlobalDeExcecoes {
 
     // 6. Conflito de Integridade / Concorrencia no banco (UNIQUE / CHECK) -> HTTP
     // 409
-    @ExceptionHandler({ DataIntegrityViolationException.class, ObjectOptimisticLockingFailureException.class })
+    @ExceptionHandler({ DataIntegrityViolationException.class,
+            ObjectOptimisticLockingFailureException.class,
+    })
 
     public ProblemDetail tratadorConflitoIntegridade(Exception ex) {
         ProblemDetail problema = ProblemDetail.forStatusAndDetail(
@@ -103,7 +106,8 @@ public class TratadorGlobalDeExcecoes {
     }
 
     // 7. JSON malformado, Enum invalido ou UUID inválido na URL -> HTTP 400
-    @ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class })
+    @ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+            HandlerMethodValidationException.class })
     public ProblemDetail tratarRequisicaoMalFormada(Exception ex) {
         ProblemDetail problema = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST,

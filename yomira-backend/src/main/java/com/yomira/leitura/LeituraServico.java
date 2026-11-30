@@ -28,12 +28,16 @@ public class LeituraServico {
         DadosCapituloResposta capitulo = capituloServico.buscarPorId(dados.capituloId());
         int totalPaginas = capitulo.paginas().size();
 
-        if (totalPaginas > 0 && dados.paginaAtual() > totalPaginas) {
+        if (totalPaginas == 0) {
+            throw new RegraDeNegocioExcecao("Não é possivel registrar o progresso de leitor em um capitulo vazio");
+        }
+
+        if (dados.paginaAtual() > totalPaginas) {
             throw new RegraDeNegocioExcecao("A pagina Informada (" + dados.paginaAtual()
                     + ") ultrapassa o total de páginas do capítulo (" + totalPaginas + ").");
         }
 
-        boolean concluido = (totalPaginas > 0 && dados.paginaAtual() == totalPaginas);
+        boolean concluido = (dados.paginaAtual() == totalPaginas);
         UUID obraId = capitulo.obraId();
 
         ProgressoLeitura progresso = progressoLeituraRepositorio.findByUsuarioIdAndObraId(usuarioId, obraId)
