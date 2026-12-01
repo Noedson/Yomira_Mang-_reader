@@ -4,8 +4,8 @@
 
 ## 📌 Status Atual do Projeto
 - **Fase Atual:** Fase 11 Concluída — **Todos os 9 Módulos Base do Monólito Modular (`compartilhado`, `identidade`, `catalogo`, `capitulo`, `leitura`, `biblioteca`, `comentarios`, `notificacoes` e `administracao`) 100% implementados e testados!**
-- **Última Tarefa Concluída:** Implementação completa do módulo `administracao` (`V10` com `apoiador_ate`, tabela Singleton `configuracao_plataforma` e trilha imutável `logs_auditoria_admin`, `AdministracaoServico` com hierarquia, motivo contextual e anti-lockout, `FiltroModoPlataforma` com os 4 modos de operação e `AdministracaoControllerTests` — **33/33 testes verdes**).
-- **Próxima Tarefa:** Escolher a próxima evolução da plataforma (ex: Sistema de **Scans** com papéis locais `LIDER`/`MODERADOR`/`UPLOADER`, **Refresh Token + Cache Redis**, integração real com **Object Storage S3/Cloudflare R2**, ou início do **Frontend**).
+- **Última Tarefa Concluída:** Fundação inicial do Frontend (`yomira-frontend/` criado localmente com Next.js 16 App Router, React 19, TypeScript e Tailwind v4), definição arquitetural de BFF com cookie `HttpOnly` e direção visual **Editorial Cósmico** (`globals.css` + `layout.tsx` com `Manrope` e `Fraunces` rodando em `localhost:3000`).
+- **Próxima Tarefa (Retomada):** Finalizar a Etapa 1 da fundação do Frontend (`src/infraestrutura/api/problemDetail.ts`, `src/infraestrutura/api/clienteServidor.ts` e `src/app/page.tsx` validando tokens e `/actuator/health` do Spring Boot).
 
 ---
 
@@ -276,3 +276,21 @@
     4. **Proteção Anti-Sabotagem (*Anti-Nuke*) e Tag de Obra Desativada:** Somente a Moderação Global (`MODERADOR`/`ADMINISTRADOR` da plataforma) pode remover definitivamente obras ou capítulos. A liderança/moderação da Scan pode apenas **desativar** a obra (`ativa = false`), ocultando-a do público comum mas mantendo-a visível para a Moderação Global com `tagStatus = "OBRA_DESATIVADA"` para alerta no Frontend.
   - **Próximo passo (Na próxima sessão):** Criar `com.yomira.scan` e a migração `V12__criar_sistema_scans_e_vinculos.sql`.
 - *(Futuro)* Refresh Token + Cache Redis, integração real com Object Storage (S3/R2) e Frontend Web.
+
+---
+
+## 🎨 Ponto de Retomada — Frontend Web (`yomira-frontend/` — Etapa 1: Fundação)
+- **Decisões Arquiteturais e Visuais Fechadas:**
+  - **Stack:** Next.js `16.4.6` (App Router) + React `19.3.0` + TypeScript estrito + Tailwind CSS `4.3.3` + `pnpm 12.25.1` em `yomira-frontend/` (servidor Next.js completo atuando como **BFF**, mantendo o JWT em cookie `HttpOnly` e fora de `localStorage`).
+  - **Identidade Visual:** **Editorial Cósmico** (tema escuro `#0b0d12` / superfícies grafite `#121620`, `#191e2a` / marca violeta `#8b6cff` / acento ciano `#4fd1c5` / fontes `Manrope` para UI e `Fraunces` para títulos editoriais).
+  - **Fluxos Mapeados:** Home (pública e autenticada), Detalhes da obra, Leitor (desktop/mobile com preparo para `<canvas>`), Biblioteca, Histórico de leitura, Área de Publicação (`UPLOADER`), Centro de Moderação (`MODERADOR`) e Administração (`ADMINISTRADOR`).
+- **Concluído Hoje (na máquina local):**
+  - Instalação do `pnpm 12.25.1` (Node `v24.18.0`) e criação do projeto `yomira-frontend/`.
+  - Configuração de `.env.example` / `.env.local` com `YOMIRA_API_URL=http://localhost:8080` (sem prefixo `NEXT_PUBLIC_`).
+  - Configuração de `src/app/globals.css` (tokens `@theme inline` do Editorial Cósmico) e `src/app/layout.tsx` (`Manrope` + `Fraunces` via `next/font/google`) validado em `http://localhost:3000`.
+- **Retomar Amanhã (Próximos passos da Etapa 1):**
+  1. Revisar pequenos ajustes no `src/app/layout.tsx` (crases limpas em `className` e plural `"Mil histórias. Infinitos mundos."`).
+  2. Criar `src/infraestrutura/api/problemDetail.ts` (tipos RFC 9457 e `ErroApiYomira`).
+  3. Criar `src/infraestrutura/api/clienteServidor.ts` (`fetch` exclusivo de servidor lendo `YOMIRA_API_URL` e parseando `ProblemDetail`).
+  4. Substituir `src/app/page.tsx` por uma tela inicial mínima do Editorial Cósmico validando tipografia, paleta e chamada a `/actuator/health` do Spring Boot.
+  5. Na sequência, partir para a **Etapa 2 — Catálogo público** (`GET /api/v1/catalogo/obras`).

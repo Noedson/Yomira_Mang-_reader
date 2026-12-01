@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export POSTGRES_DB="${POSTGRES_DB:-yomira_db}"
+export POSTGRES_USER="${POSTGRES_USER:-yomira_user}"
+export POSTGRES_PORT="${POSTGRES_PORT:-5432}"
+export MAVEN_OPTS="${MAVEN_OPTS:-} -Djavax.net.ssl.trustStore=${HOME}/.cache/figma-make/yomira-cacerts -Djavax.net.ssl.trustStorePassword=changeit"
+export FIGMA_BACKEND_PORT="${FIGMA_BACKEND_PORT:-18080}"
+
+docker rm -f yomira-bancoDeDados-postgresql >/dev/null 2>&1 || true
+docker run \
+  --detach \
+  --name yomira-bancoDeDados-postgresql \
+  --network host \
+  --env POSTGRES_DB \
+  --env POSTGRES_USER \
+  --env POSTGRES_PASSWORD \
+  --volume code_pos_data:/var/lib/postgresql/data \
+  postgres:16-alpine >/dev/null
+
+for attempt in {1..30}; do
+  if docker exec yomira-bancoDeDados-postgresql \
+    pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" >/dev/null 2>&1; then
+    break
+  fi
+
+  if [[ "${attempt}" -eq 30 ]]; then
+    echo "PostgreSQL did not become ready in time" >&2
+    exit 1
+  fi
+
+  sleep 1
+done
+
+exec python3 .figma/make/dev-proxy.py
