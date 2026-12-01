@@ -4,8 +4,8 @@
 
 ## 📌 Status Atual do Projeto
 - **Fase Atual:** Fase 11 Concluída — **Todos os 9 Módulos Base do Monólito Modular (`compartilhado`, `identidade`, `catalogo`, `capitulo`, `leitura`, `biblioteca`, `comentarios`, `notificacoes` e `administracao`) 100% implementados e testados!**
-- **Última Tarefa Concluída:** Fundação inicial do Frontend (`yomira-frontend/` criado localmente com Next.js 16 App Router, React 19, TypeScript e Tailwind v4), definição arquitetural de BFF com cookie `HttpOnly` e direção visual **Editorial Cósmico** (`globals.css` + `layout.tsx` com `Manrope` e `Fraunces` rodando em `localhost:3000`).
-- **Próxima Tarefa (Retomada):** Finalizar a Etapa 1 da fundação do Frontend (`src/infraestrutura/api/problemDetail.ts`, `src/infraestrutura/api/clienteServidor.ts` e `src/app/page.tsx` validando tokens e `/actuator/health` do Spring Boot).
+- **Última Tarefa Concluída:** **Etapa 1 do Frontend (`yomira-frontend/`) concluída e validada** — tokens `@theme inline` do tema **Editorial Cósmico**, fontes `Manrope` + `Fraunces`, contrato de ambiente (`.env.example` / `.env.local`), contrato RFC 9457 (`problemDetail.ts`), cliente HTTP exclusivo de servidor com `server-only` (`clienteServidor.ts`) e `page.tsx` com `<Suspense>` validando `/actuator/health` em `localhost:3000`.
+- **Próxima Tarefa:** **Etapa 2 do Frontend — Catálogo Público** (diagnóstico dos contratos reais de `ObraController`, criação de `src/dominio/catalogo/`, cabeçalho público e listagem paginada respeitando `page <= 20` e busca mínima de 3 caracteres).
 
 ---
 
@@ -279,18 +279,17 @@
 
 ---
 
-## 🎨 Ponto de Retomada — Frontend Web (`yomira-frontend/` — Etapa 1: Fundação)
+## 🎨 Ponto de Retomada — Frontend Web (`yomira-frontend/`)
 - **Decisões Arquiteturais e Visuais Fechadas:**
   - **Stack:** Next.js `16.4.6` (App Router) + React `19.3.0` + TypeScript estrito + Tailwind CSS `4.3.3` + `pnpm 12.25.1` em `yomira-frontend/` (servidor Next.js completo atuando como **BFF**, mantendo o JWT em cookie `HttpOnly` e fora de `localStorage`).
   - **Identidade Visual:** **Editorial Cósmico** (tema escuro `#0b0d12` / superfícies grafite `#121620`, `#191e2a` / marca violeta `#8b6cff` / acento ciano `#4fd1c5` / fontes `Manrope` para UI e `Fraunces` para títulos editoriais).
   - **Fluxos Mapeados:** Home (pública e autenticada), Detalhes da obra, Leitor (desktop/mobile com preparo para `<canvas>`), Biblioteca, Histórico de leitura, Área de Publicação (`UPLOADER`), Centro de Moderação (`MODERADOR`) e Administração (`ADMINISTRADOR`).
-- **Concluído Hoje (na máquina local):**
-  - Instalação do `pnpm 12.25.1` (Node `v24.18.0`) e criação do projeto `yomira-frontend/`.
-  - Configuração de `.env.example` / `.env.local` com `YOMIRA_API_URL=http://localhost:8080` (sem prefixo `NEXT_PUBLIC_`).
-  - Configuração de `src/app/globals.css` (tokens `@theme inline` do Editorial Cósmico) e `src/app/layout.tsx` (`Manrope` + `Fraunces` via `next/font/google`) validado em `http://localhost:3000`.
-- **Retomar Amanhã (Próximos passos da Etapa 1):**
-  1. Revisar pequenos ajustes no `src/app/layout.tsx` (crases limpas em `className` e plural `"Mil histórias. Infinitos mundos."`).
-  2. Criar `src/infraestrutura/api/problemDetail.ts` (tipos RFC 9457 e `ErroApiYomira`).
-  3. Criar `src/infraestrutura/api/clienteServidor.ts` (`fetch` exclusivo de servidor lendo `YOMIRA_API_URL` e parseando `ProblemDetail`).
-  4. Substituir `src/app/page.tsx` por uma tela inicial mínima do Editorial Cósmico validando tipografia, paleta e chamada a `/actuator/health` do Spring Boot.
-  5. Na sequência, partir para a **Etapa 2 — Catálogo público** (`GET /api/v1/catalogo/obras`).
+- **Etapa 1 — Fundação (Concluída e Validada):**
+  - `yomira-frontend/` criado com `pnpm 12.25.1` (Node `v24.18.0`), `.gitignore` ajustado (`!.env.example`) e `.env.example`/`.env.local` com `YOMIRA_API_URL=http://localhost:8080` (sem prefixo `NEXT_PUBLIC_`).
+  - `src/app/globals.css` corrigido com bloco `@theme inline` do Tailwind v4 (incluindo tokens semânticos `--sucesso`, `--alerta`, `--perigo`, `--info`) e `src/app/layout.tsx` com `Manrope` + `Fraunces` via `next/font/google`.
+  - `src/infraestrutura/api/problemDetail.ts` (contrato RFC 9457 + `ErroApiYomira`) e `src/infraestrutura/api/clienteServidor.ts` (`import "server-only"`, validação anti-SSRF de URL/caminho relativo, parser seguro de `ProblemDetail`, `cache: "no-store"`).
+  - `src/app/page.tsx` validada em `http://localhost:3000` (`GET / 200`, `pnpm lint` limpo) com `<Suspense>` compatível com `cacheComponents: true` consumindo `/actuator/health`.
+- **Próxima Etapa — Etapa 2: Catálogo Público (`GET /api/v1/catalogo/obras`):**
+  1. Diagnóstico dos contratos reais do backend (`ObraController`, `DadoObraResposta`, `DadosGeneroResposta`).
+  2. Criação de `src/dominio/catalogo/` (tipos e serviço server-only) e cabeçalho público do Yomira.
+  3. Listagem paginada do catálogo e página de detalhes (`/obras` e `/obras/[slug]`), respeitando `page <= 20` e busca mínima de 3 caracteres.
