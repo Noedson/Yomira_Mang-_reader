@@ -41,6 +41,7 @@ out/
 /nbproject/load-sync.properties
 
 # --- Segurança & Variáveis de Ambiente ---
+.env.local
 .env
 .env.*
 !.env.example

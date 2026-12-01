@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  /* Funções de superficies */
+  --fundo: #0b0d12;
+  --leitor-fundo: #050506;
+  --superficie: #121620;
+  --superficie-elevada: #191e2a;
+  --superficie-hover: #202635;
+
+  /*Bordas*/
+  --borda: #2a3140;
+  --borda-sutil: #202633;
+
+  /*Tipografica*/
+
+  --texto-principal: #f5f7fa;
+  --texto-secundario: #aab3c2;
+  --texto-suave: #737e90;
+
+  /*Identidade do Yomira*/
+
+  --marca: #8b6cff;
+  --marca-hover: #9d84ff;
+  --marca-suave: #292344;
+  --acento-ciano: #4fd1c5;
+
+
+
+  /*Estado semântico*/
+
+  --color-fundo: var(--fundo);
+  --color-leitor: var(--leitor-fundo);
+  --color-superficie: var(--superficie);
+  --color-superficie-elevada: var(--superficie-elevada);
+  --color-superficie-hover: var(--superficie-hover);
+
+  --color-borda: var(--borda);
+  --color-borda-sutil: var(--borda-sutil);
+
+  --color-texto-principal: var(--texto-principal);
+  --color-texto-secundario: var(--texto-secundario);
+  --color-texto-suave: var(--texto-suave);
+
+  --color-marca: var(--marca);
+  --color-marca-hover: var(--marca-hover);
+  --color-marca-suave: var(--marca-suave);
+  --color-acento-ciano: var(--acento-ciano);
+
+  --color-sucesso: var(--sucesso);
+  --color-alerta: var(--alerta);
+  --color-perigo: var(--perigo);
+  --color-info: var(--info);
+
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+  --font-editorial: var(--font-fraunces), Georgia, serif;
+}
+
+
+body {
+  background-color: var(--fundo);
+  color: var(--texto-principal);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
