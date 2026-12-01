@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.yomira.catalogo.ObraServico;
+import com.yomira.compartilhado.armazenamento.ArmazenamentoObjeto;
 import com.yomira.compartilhado.tratamentoDeExcecao.RecursoNaoEncontradoExcecao;
 import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
 import com.yomira.notificacoes.NotificacoesServico;
@@ -24,12 +25,14 @@ public class CapituloServico {
     private final CapituloRepositorio capituloRepositorio;
     private final ObraServico obraServico;
     private final NotificacoesServico notificacoesServico;
+    private final ArmazenamentoObjeto armazenamentoObjeto;
 
     public CapituloServico(CapituloRepositorio capituloRepositorio, ObraServico obraServico,
-            NotificacoesServico notificacoesServico) {
+            NotificacoesServico notificacoesServico, ArmazenamentoObjeto armazenamentoObjeto) {
         this.capituloRepositorio = capituloRepositorio;
         this.obraServico = obraServico;
         this.notificacoesServico = notificacoesServico;
+        this.armazenamentoObjeto = armazenamentoObjeto;
     }
 
     @Transactional
@@ -104,7 +107,7 @@ public class CapituloServico {
         Capitulo capitulo = capituloRepositorio.findById(capituloId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capitulo não Encontrado"));
 
-        return DadosCapituloResposta.resposta(capitulo);
+        return DadosCapituloResposta.respostaComUrlAssinada(capitulo, armazenamentoObjeto::gerarUrlAssinadaPagina);
     }
 
     private String validarEGerarUrlPagina(UUID capituloId, int ordem, MultipartFile arquivo) {
@@ -115,7 +118,23 @@ public class CapituloServico {
             throw new RegraDeNegocioExcecao("A página " + ordem + " excede o limite de 5 MB.");
         }
         String extensao = detectarFormatoPorMagicBytes(ordem, arquivo);
-        return PREFIXO_CAMINHO_CAPITULOS + capituloId + "/pagina-" + ordem + "-" + UUID.randomUUID() + "." + extensao;
+        String caminhoRelativo = PREFIXO_CAMINHO_CAPITULOS + capituloId + "/pagina-" + ordem + "-" + UUID.randomUUID()
+                + "." + extensao;
+
+        String contentType = switch (extensao) {
+            case "png" -> "image/png";
+            case "jpg" -> "image/jpg";
+            case "webp" -> "image/webp";
+            default -> "application/octer-stream";
+        };
+
+        try {
+            armazenamentoObjeto.salvarPaginaCapitulo(caminhoRelativo, arquivo.getBytes(), contentType);
+        } catch (IOException ex) {
+            throw new RegraDeNegocioExcecao("Erro ao salver a pagina " + ordem + " no armazenamento");
+        }
+
+        return caminhoRelativo;
     }
 
     private String detectarFormatoPorMagicBytes(int ordem, MultipartFile arquivo) {

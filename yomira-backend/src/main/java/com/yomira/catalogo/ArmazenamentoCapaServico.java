@@ -7,13 +7,18 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.yomira.compartilhado.armazenamento.ArmazenamentoObjeto;
 import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
 
 @Service
 class ArmazenamentoCapaServico {
 
     private static final long TAMANHO_MAXIMO_BYTES = 5L * 1024 * 1024; // 5 Mb
-    private static final String URL_BASE_CDN = "https://cdn.yomira.com/capas/";
+    private final ArmazenamentoObjeto armazenamentoObjeto;
+
+    public ArmazenamentoCapaServico(ArmazenamentoObjeto armazenamentoObjeto) {
+        this.armazenamentoObjeto = armazenamentoObjeto;
+    }
 
     String validarEArmazenarCapa(UUID obraId, MultipartFile arquivo) {
         if (arquivo == null || arquivo.isEmpty()) {
@@ -29,7 +34,19 @@ class ArmazenamentoCapaServico {
         // Ignora completament o getOriginalFileName() do usuário (prevenção contra o
         // Path Traversal)
         String chaveObjeto = obraId + "/" + UUID.randomUUID() + "." + extensaoReal;
-        return URL_BASE_CDN + chaveObjeto;
+        String contentType = switch (extensaoReal) {
+            case "png" -> "image/png";
+            case "jpg" -> "image/jpg";
+            case "webp" -> "image/webp";
+            default -> "application/octe-stream";
+        };
+
+        try {
+            return armazenamentoObjeto.salvarCapa(chaveObjeto, arquivo.getBytes(), contentType);
+        } catch (IOException ex) {
+            throw new RegraDeNegocioExcecao("Não foi possivel ler os bytes da capa para Armazenamento");
+        }
+
     }
 
     private String detectarFormatoPorMagic(MultipartFile arquivo) {

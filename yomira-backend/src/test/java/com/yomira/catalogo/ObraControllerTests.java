@@ -239,7 +239,7 @@ class ObraControllerTests {
                                 .file(arquivoPngReal).header("Authorization", "Bearer " + token))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.urlCapa",
-                                                containsString("https://cdn.yomira.com/capas/" + obra.id() + "/")))
+                                                containsString("yomira-capas/" + obra.id() + "/")))
                                 .andExpect(jsonPath("$.urlCapa", containsString(".png")));
                 // 2. Arquivo malicioso (texto/script) disfarçado com extensão .png e
                 // Content-Type image/png
