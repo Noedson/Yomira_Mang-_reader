@@ -1,36 +1,38 @@
 @import "tailwindcss";
 
 :root {
-  /* Funções de superficies */
+  /* Fundos e superfícies */
   --fundo: #0b0d12;
   --leitor-fundo: #050506;
   --superficie: #121620;
   --superficie-elevada: #191e2a;
   --superficie-hover: #202635;
 
-  /*Bordas*/
+  /* Bordas */
   --borda: #2a3140;
   --borda-sutil: #202633;
 
-  /*Tipografica*/
-
+  /* Tipografia */
   --texto-principal: #f5f7fa;
   --texto-secundario: #aab3c2;
   --texto-suave: #737e90;
 
-  /*Identidade do Yomira*/
-
+  /* Identidade Yomira */
   --marca: #8b6cff;
   --marca-hover: #9d84ff;
   --marca-suave: #292344;
   --acento-ciano: #4fd1c5;
 
+  /* Estados semânticos */
+  --sucesso: #42c98b;
+  --alerta: #f2b84b;
+  --perigo: #ef6574;
+  --info: #5fa8ff;
+}
 
-
-  /*Estado semântico*/
-
+@theme inline {
   --color-fundo: var(--fundo);
-  --color-leitor: var(--leitor-fundo);
+  --color-leitor-fundo: var(--leitor-fundo);
   --color-superficie: var(--superficie);
   --color-superficie-elevada: var(--superficie-elevada);
   --color-superficie-hover: var(--superficie-hover);
@@ -56,11 +58,27 @@
   --font-editorial: var(--font-fraunces), Georgia, serif;
 }
 
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--fundo);
+}
 
 body {
+  min-height: 100vh;
+  margin: 0;
   background-color: var(--fundo);
   color: var(--texto-principal);
-  font-family: var(--font-sans);
+  font-family: var(--font-manrope), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }

@@ -3,23 +3,23 @@ import { Fraunces, Manrope } from "next/font/google";
 import "./globals.css";
 
 const manrope = Manrope({
-  subsets: ['latin'],
+  subsets: ["latin"],
   variable: "--font-manrope",
-  display: "swap"
+  display: "swap",
 });
 
 const fraunces = Fraunces({
-  subsets: ['latin'],
+  subsets: ["latin"],
   variable: "--font-fraunces",
-  display: "swap"
-})
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
     default: "Yomira",
-    template: "%s | Yomira"
+    template: "%s | Yomira",
   },
-  description: "Mil Histórias. Infinitos Mundos",
+  description: "Mil histórias. Infinitos mundos.",
 };
 
 export default function RootLayout({
@@ -28,7 +28,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={`${manrope.variable} ${fraunces.variable}`}>
+    <html
+      lang="pt-BR"
+      className={`${manrope.variable} ${fraunces.variable}`}
+    >
       <body className="min-h-screen bg-fundo text-texto-principal antialiased">
         {children}
       </body>
