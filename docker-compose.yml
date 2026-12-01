@@ -30,6 +30,26 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: yomira-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${STORAGE_SECRET_KEY}
+    ports:
+      - "${MINIO_API_PORT}:9000"
+      - "${MINIO_CONSOLE_PORT}:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 volumes:
   pos_data:
   redis_data:
+  minio_data:

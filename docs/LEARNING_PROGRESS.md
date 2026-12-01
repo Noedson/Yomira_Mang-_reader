@@ -4,8 +4,8 @@
 
 ## 📌 Status Atual do Projeto
 - **Fase Atual:** Fase 11 Concluída — **Todos os 9 Módulos Base do Monólito Modular (`compartilhado`, `identidade`, `catalogo`, `capitulo`, `leitura`, `biblioteca`, `comentarios`, `notificacoes` e `administracao`) 100% implementados e testados!**
-- **Última Tarefa Concluída:** **Etapa 1 do Frontend (`yomira-frontend/`) concluída e validada** — tokens `@theme inline` do tema **Editorial Cósmico**, fontes `Manrope` + `Fraunces`, contrato de ambiente (`.env.example` / `.env.local`), contrato RFC 9457 (`problemDetail.ts`), cliente HTTP exclusivo de servidor com `server-only` (`clienteServidor.ts`) e `page.tsx` com `<Suspense>` validando `/actuator/health` em `localhost:3000`.
-- **Próxima Tarefa:** **Etapa 2 do Frontend — Catálogo Público** (diagnóstico dos contratos reais de `ObraController`, criação de `src/dominio/catalogo/`, cabeçalho público e listagem paginada respeitando `page <= 20` e busca mínima de 3 caracteres).
+- **Última Tarefa Concluída:** **Passos 1 e 2 do Object Storage S3/MinIO concluídos** — container `yomira-minio` (`cgr.dev/chainguard/minio:latest`, devido à restrição de pull anônimo da MinIO em 2026) configurado e validado no `docker-compose.yml`, variáveis `STORAGE_*` documentadas no `.env.example`, dependência `software.amazon.awssdk:s3` (`2.31.18`) adicionada ao `pom.xml` e propriedades `yomira.armazenamento.*` mapeadas no `application.properties`. *(Antes disso: Etapa 1 do Frontend `yomira-frontend/` concluída e validada.)*
+- **Próxima Tarefa:** **Passo 3 do Object Storage S3/MinIO** (criar `com.yomira.compartilhado.armazenamento` com `ConfiguracaoArmazenamentoS3` e `ArmazenamentoObjetoServico`, integrar em `ArmazenamentoCapaServico` e rodar `.\mvnw.cmd test`) → em seguida, **Etapa 2 do Frontend — Catálogo Público** (seguindo os mockups em `docs/design-referenceseditorial-cosmico/`).
 
 ---
 
