@@ -293,3 +293,28 @@
   1. Diagnóstico dos contratos reais do backend (`ObraController`, `DadoObraResposta`, `DadosGeneroResposta`).
   2. Criação de `src/dominio/catalogo/` (tipos e serviço server-only) e cabeçalho público do Yomira.
   3. Listagem paginada do catálogo e página de detalhes (`/obras` e `/obras/[slug]`), respeitando `page <= 20` e busca mínima de 3 caracteres.
+
+
+---
+
+### 📅 Registro da Sessão 2026-12-01 — MinIO/S3, Stress Test (1.000 VUs), Redis e Frontend Editorial Cósmico
+- **✅ Micro-Etapa de Aquecimento Pré-`V12` (`P0.1`) Concluída (33/33 testes verdes):**
+  - Filtros combinados corrigidos em `ObraServico.listar` (`titulo` + `genero` + trava `page <= 20`) e `BibliotecaServico.listarMinhaBiblioteca` (`status` + `apenasFavorito`).
+  - Criado `DadosCapituloResumoResposta` em `CapituloServico.listarPorObra`, eliminando *N+1 queries* e vazamento de páginas na listagem da obra.
+  - Migrados `CapituloControllerTests` e `ObraControllerTests` de `@WithMockUser` para autenticação real com Token JWT (`Authorization: Bearer ...`).
+- **✅ Object Storage Real com MinIO / AWS SDK v2 (`com.yomira.compartilhado.armazenamento`):**
+  - Container `yomira-minio` ativo (`9000` API S3 / `9001` Console) com política pública (`download`) no bucket `yomira-capas` e bucket `yomira-capitulos` mantido `PRIVATE`.
+  - Criados `PropriedadesArmazenamento`, `ConfiguracaoArmazenamento` (`S3Client` + `S3Presigner` com `pathStyleAccessEnabled(true)`) e `ArmazenamentoObjeto`.
+  - Integrado upload real de capas em `ArmazenamentoCapaServico` e de páginas em `CapituloServico` (mantendo apenas caminhos relativos no PostgreSQL e entregando **URLs Pré-Assinadas de 5 min** em `GET /api/v1/capitulos/{id}`).
+- **✅ Stress Test com Grafana k6 (`docs/load-test/stress-test.js`) + Tuning Java 21:**
+  - Teste de rampa até **1.000 VUs simultâneos** sustentado com **`0,00%` de erro** (`18.515` requisições, `~296 req/s`).
+  - Ativados `spring.threads.virtual.enabled=true` (Virtual Threads Java 21) e `spring.datasource.hikari.maximum-pool-size=30` (`min` caiu de `17.17 ms` para `5.20 ms`).
+- **✅ Integração com Redis (`yomira-redis`):**
+  - Dependências `spring-boot-starter-data-redis` e `spring-boot-starter-cache`, `ConfiguracaoCache` (`@EnableCaching`), `Serializable` em `DadoObraResposta`/`DadosGeneroResposta` e `@Cacheable`/`@CacheEvict` em `ObraServico`.
+  - Criado `FiltroRatingLimiting` encadeado antes do `FiltroAutenticacaoJwt` na `SecurityFilterChain` (sem `@Component` solto), validado no k6 barrando **33.968 requisições abusivas** (`99,29%`) com **`429 Too Many Requests`** antes de tocar no PostgreSQL (`517 req/s`, `p(95)=1.74s`).
+- **✅ Frontend Web (`yomira-frontend/` — Next.js 16 + React 19 + Tailwind CSS 4 · Editorial Cósmico):**
+  - Sessão BFF 100% segura via cookie `HttpOnly` (`src/infraestrutura/autenticacao/sessao.ts` e `acoesAutenticacao.ts`, zero `localStorage`).
+  - Implementados `BarraNavegacao.tsx`, tela `/entrar` (Login + Cadastro com `useActionState`), Home Editorial Cósmico (`src/app/page.tsx` + `catalogoApi.ts`) conectada ao catálogo real e Área do Uploader (`/uploader` com `FormularioCadastroObra.tsx`, preview ao vivo, botão clicável de capa via `useRef` e upload real para o MinIO via `acoesUploader.ts`).
+- **🔜 Ponto de Retomada na Próxima Sessão:**
+  1. Construir a tela **Publicar Capítulo (`/uploader/capitulos`)** com `<input type="file" multiple />` para subir múltiplas páginas `.webp`/`.png`/`.jpg` ordenadas para o bucket privado `yomira-capitulos`.
+  2. Construir a **Página de Detalhes da Obra (`/obras/[slug]`)** e o **Leitor de Capítulos em `<canvas>` (`/ler/[capituloId]`)** consumindo as URLs Pré-Assinadas do MinIO.
