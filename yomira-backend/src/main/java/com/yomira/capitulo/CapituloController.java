@@ -6,7 +6,9 @@ import java.util.UUID;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -16,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import com.yomira.identidade.Usuario;
 
 import jakarta.validation.Valid;
 
@@ -63,6 +67,33 @@ public class CapituloController {
     public ResponseEntity<DadosCapituloResposta> buscarPorId(
             @PathVariable UUID capituloId) {
         return ResponseEntity.ok(capituloServico.buscarPorId(capituloId));
+    }
+
+    @PatchMapping(value = "/{capituloId}/paginas/{ordem}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DadosCapituloResposta> substituirPaginaIndividual(
+            @AuthenticationPrincipal Usuario usuarioLogado,
+            @PathVariable UUID capituloId,
+            @PathVariable int ordem,
+            @RequestParam("arquivo") MultipartFile arquivo,
+            @RequestParam(value = "motivo", required = false) String motivo) {
+        DadosCapituloResposta resposta = capituloServico.substituirPaginaIndividualModeracao(usuarioLogado, capituloId,
+                ordem, arquivo, motivo);
+        return ResponseEntity.ok(resposta);
+
+    }
+
+    @PutMapping(value = "/{capituloId}/paginas/moderacao", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DadosCapituloResposta> substituirTodasPaginasModeracao(
+            @AuthenticationPrincipal Usuario usuarioLogado,
+            @PathVariable UUID capituloId,
+            @RequestParam("arquivos") List<MultipartFile> arquivos,
+            @RequestParam(value = "motivo", required = false) String motivo) {
+        DadosCapituloResposta resposta = capituloServico.substituirTodasPaginasModeracao(
+                usuarioLogado,
+                capituloId,
+                arquivos,
+                motivo);
+        return ResponseEntity.ok(resposta);
     }
 
 }

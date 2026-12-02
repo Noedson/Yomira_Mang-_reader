@@ -217,6 +217,20 @@ public class AdministracaoServico {
                 .map(DadosLogAuditoriaResposta::resposta);
     }
 
+    @Transactional
+    public void registrarAuditoriaConteudoModerado(
+            Usuario responsavel,
+            TipoAcaoAuditoria acao,
+            String descricaoBase,
+            String motivo) {
+        if (responsavel.getPapel() == PapelUsuario.MODERADOR && (motivo == null || motivo.isBlank())) {
+            throw new RegraDeNegocioExcecao("O motivo é obrigatório para ações executadas pela Moderação");
+        }
+
+        String detalhes = descricaoBase + " por " + responsavel.getPapel() + formatarMotivo(motivo);
+        registrarAuditoria(responsavel.getId(), null, acao, detalhes);
+    }
+
     // --- Regras Auxiliares de Governança e Segurança ---
 
     private void validarNaoAutoModificacao(Usuario responsavel, UUID alvoId, String mensagem) {

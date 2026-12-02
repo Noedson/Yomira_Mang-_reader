@@ -10,10 +10,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.yomira.administracao.AdministracaoServico;
+import com.yomira.administracao.TipoAcaoAuditoria;
 import com.yomira.catalogo.ObraServico;
 import com.yomira.compartilhado.armazenamento.ArmazenamentoObjeto;
 import com.yomira.compartilhado.tratamentoDeExcecao.RecursoNaoEncontradoExcecao;
 import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
+import com.yomira.identidade.Usuario;
 import com.yomira.notificacoes.NotificacoesServico;
 
 @Service
@@ -26,13 +29,17 @@ public class CapituloServico {
     private final ObraServico obraServico;
     private final NotificacoesServico notificacoesServico;
     private final ArmazenamentoObjeto armazenamentoObjeto;
+    private final AdministracaoServico administracaoServico;
 
     public CapituloServico(CapituloRepositorio capituloRepositorio, ObraServico obraServico,
-            NotificacoesServico notificacoesServico, ArmazenamentoObjeto armazenamentoObjeto) {
+            NotificacoesServico notificacoesServico, ArmazenamentoObjeto armazenamentoObjeto,
+            AdministracaoServico administracaoServico) {
         this.capituloRepositorio = capituloRepositorio;
         this.obraServico = obraServico;
         this.notificacoesServico = notificacoesServico;
         this.armazenamentoObjeto = armazenamentoObjeto;
+        this.administracaoServico = administracaoServico;
+
     }
 
     @Transactional
@@ -86,6 +93,86 @@ public class CapituloServico {
                 capitulo.getObraId(),
                 capitulo.getNumero(),
                 capitulo.getTitulo());
+        return DadosCapituloResposta.resposta(capitulo);
+    }
+
+    @Transactional
+    public DadosCapituloResposta substituirPaginaIndividualModeracao(
+            Usuario responsavel,
+            UUID capituloId,
+            int ordem,
+            MultipartFile novoArquivo,
+            String motivo) {
+        Capitulo capitulo = capituloRepositorio.findById(capituloId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capítulo não encontrado."));
+
+        boolean ordemExiste = capitulo.getPaginas().stream().anyMatch(p -> p.getOrdem() == ordem);
+        if (!ordemExiste) {
+            throw new RecursoNaoEncontradoExcecao(
+                    "A página " + ordem + " não existe neste capítulo.");
+        }
+
+        // 1. Valida autoridade/motivo e grava na trilha forense ANTES de mutar o
+        // armazenamento
+        String numeroFormatado = capitulo.getNumero().stripTrailingZeros().toPlainString();
+        administracaoServico.registrarAuditoriaConteudoModerado(
+                responsavel,
+                TipoAcaoAuditoria.SUBSTITUICAO_PAGINAS_CAPITULO,
+                "Substituição da página #" + ordem + " do cap. " + numeroFormatado + " (ID " + capitulo.getId() + ")",
+                motivo);
+
+        // 2. Valida Magic Bytes e sobe a nova imagem para o MinIO/S3
+        String novaUrlRelativa = validarEGerarUrlPagina(capitulo.getId(), ordem, novoArquivo);
+        String urlAntiga = capitulo.substituirPaginaNaOrdem(ordem, novaUrlRelativa);
+
+        // 3. Remove o objeto órfão antigo do bucket privado
+        armazenamentoObjeto.removerPaginaCapitulo(urlAntiga);
+
+        return DadosCapituloResposta.resposta(capitulo);
+    }
+
+    @Transactional
+    public DadosCapituloResposta substituirTodasPaginasModeracao(
+            Usuario responsavel,
+            UUID capituloId,
+            List<MultipartFile> novosArquivos,
+            String motivo) {
+        Capitulo capitulo = capituloRepositorio.findById(capituloId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capítulo não encontrado."));
+
+        if (novosArquivos == null || novosArquivos.isEmpty()) {
+            throw new RegraDeNegocioExcecao("É necessário enviar pelo menos um arquivo de página.");
+        }
+        if (novosArquivos.size() > MAXIMO_PAGINAS_POR_CAPITULO) {
+            throw new RegraDeNegocioExcecao("Um capítulo não pode exceder 200 páginas.");
+        }
+
+        int totalAnterior = capitulo.getPaginas().size();
+        String numeroFormatado = capitulo.getNumero().stripTrailingZeros().toPlainString();
+        administracaoServico.registrarAuditoriaConteudoModerado(
+                responsavel,
+                TipoAcaoAuditoria.SUBSTITUICAO_PAGINAS_CAPITULO,
+                "Substituição integral de páginas (" + totalAnterior + " -> " + novosArquivos.size()
+                        + " págs.) do cap. " + numeroFormatado + " (ID " + capitulo.getId() + ")",
+                motivo);
+
+        List<String> urlsAntigas = capitulo.getPaginas().stream()
+                .map(PaginaCapitulo::getUrlImagem)
+                .toList();
+
+        List<PaginaCapitulo> novasPaginas = new ArrayList<>(novosArquivos.size());
+        for (int i = 0; i < novosArquivos.size(); i++) {
+            int ordem = i + 1;
+            String urlGerada = validarEGerarUrlPagina(capitulo.getId(), ordem, novosArquivos.get(i));
+            novasPaginas.add(new PaginaCapitulo(ordem, urlGerada));
+        }
+
+        capitulo.definirPaginas(novasPaginas);
+
+        for (String antiga : urlsAntigas) {
+            armazenamentoObjeto.removerPaginaCapitulo(antiga);
+        }
+
         return DadosCapituloResposta.resposta(capitulo);
     }
 

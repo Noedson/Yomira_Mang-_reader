@@ -189,4 +189,71 @@ class CapituloControllerTests {
                                 .andExpect(jsonPath("$.titulo").value("Cap 1"));
         }
 
+        @Test
+        void deveRestringirSubstituicaoDePaginasAModeracaoExigindoMotivoDeModeradorERegistrandoAuditoria()
+                        throws Exception {
+                String tokenUploader = gerarTokenComPapel("uploader.mod.pag@yomira.com", PapelUsuario.UPLOADER);
+                String tokenModerador = gerarTokenComPapel("moderador.mod.pag@yomira.com", PapelUsuario.MODERADOR);
+                String tokenAdmin = gerarTokenComPapel("admin.mod.pag@yomira.com", PapelUsuario.ADMINISTRADOR);
+
+                DadoObraResposta obra = criarObraPadrao();
+                DadosCapituloResposta capitulo = capituloServico.cadastrar(
+                                obra.id(),
+                                new DadosCadastroCapitulo(new java.math.BigDecimal("10"), "Cap Revisao"));
+
+                byte[] bytesPngValido = new byte[] {
+                                (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D
+                };
+                MockMultipartFile pagInicial1 = new MockMultipartFile("arquivos", "01.png", MediaType.IMAGE_PNG_VALUE,
+                                bytesPngValido);
+                MockMultipartFile pagInicial2 = new MockMultipartFile("arquivos", "02.png", MediaType.IMAGE_PNG_VALUE,
+                                bytesPngValido);
+
+                mockMvc.perform(multipart(HttpMethod.PUT, postTesteCapitulos + capitulo.id() + "/paginas")
+                                .file(pagInicial1)
+                                .file(pagInicial2)
+                                .header("Authorization", "Bearer " + tokenUploader))
+                                .andExpect(status().isOk());
+
+                MockMultipartFile novaPagIndividual = new MockMultipartFile("arquivo", "01-corrigida.png",
+                                MediaType.IMAGE_PNG_VALUE, bytesPngValido);
+
+                // Ato 1: UPLOADER é bloqueado (403) na rota de substituição da Moderação
+                mockMvc.perform(multipart(HttpMethod.PATCH, postTesteCapitulos + capitulo.id() + "/paginas/1")
+                                .file(novaPagIndividual)
+                                .param("motivo", "Tentativa indevida")
+                                .header("Authorization", "Bearer " + tokenUploader))
+                                .andExpect(status().isForbidden());
+
+                // Ato 2: MODERADOR sem motivo é barrado (422)
+                mockMvc.perform(multipart(HttpMethod.PATCH, postTesteCapitulos + capitulo.id() + "/paginas/1")
+                                .file(novaPagIndividual)
+                                .header("Authorization", "Bearer " + tokenModerador))
+                                .andExpect(status().isUnprocessableEntity());
+
+                // Ato 3: MODERADOR com motivo substitui página individual (200)
+                mockMvc.perform(multipart(HttpMethod.PATCH, postTesteCapitulos + capitulo.id() + "/paginas/1")
+                                .file(novaPagIndividual)
+                                .param("motivo", "Balao com erro de traducao na pag 1")
+                                .header("Authorization", "Bearer " + tokenModerador))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.paginas.length()").value(2));
+
+                // Ato 4: ADMINISTRADOR substitui lote completo sem precisar de motivo (200)
+                MockMultipartFile loteAdmin = new MockMultipartFile("arquivos", "unica.png", MediaType.IMAGE_PNG_VALUE,
+                                bytesPngValido);
+                mockMvc.perform(multipart(HttpMethod.PUT, postTesteCapitulos + capitulo.id() + "/paginas/moderacao")
+                                .file(loteAdmin)
+                                .header("Authorization", "Bearer " + tokenAdmin))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.paginas.length()").value(1));
+
+                // Verifica se os 2 registros ficaram gravados na trilha forense de auditoria
+                mockMvc.perform(get("/api/v1/administracao/auditoria")
+                                .header("Authorization", "Bearer " + tokenAdmin))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.content[0].acao").value("SUBSTITUICAO_PAGINAS_CAPITULO"))
+                                .andExpect(jsonPath("$.content[1].acao").value("SUBSTITUICAO_PAGINAS_CAPITULO"));
+        }
+
 }

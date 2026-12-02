@@ -27,7 +27,12 @@ async function MolduraAutenticadaUploader({
                     Logado como {usuario.nomeExibicao} ({usuario.papel})
                 </p>
 
-                <MenuLateralUploader />
+                <MenuLateralUploader
+                    ehModeracaoOuAcima={
+                        usuario.papel === "MODERADOR" ||
+                        usuario.papel === "ADMINISTRADOR"
+                    }
+                />
             </aside>
 
             <section className="lg:col-span-9">{children}</section>

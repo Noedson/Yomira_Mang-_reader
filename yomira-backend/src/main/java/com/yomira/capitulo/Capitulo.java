@@ -52,6 +52,19 @@ public class Capitulo extends EntidadeBase {
         }
     }
 
+    public String substituirPaginaNaOrdem(int ordem, String novaUrlImagem) {
+        for (int i = 0; i < this.paginas.size(); i++) {
+            PaginaCapitulo atual = this.paginas.get(i);
+
+            if (atual.getOrdem() == ordem) {
+                String urlAntiga = atual.getUrlImagem();
+                this.paginas.set(i, new PaginaCapitulo(ordem, novaUrlImagem));
+                return urlAntiga;
+            }
+        }
+        return null;
+    }
+
     public UUID getObraId() {
         return obraId;
     }

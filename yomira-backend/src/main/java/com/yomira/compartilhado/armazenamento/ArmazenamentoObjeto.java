@@ -20,6 +20,8 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+
 @Service
 public class ArmazenamentoObjeto {
 
@@ -74,6 +76,23 @@ public class ArmazenamentoObjeto {
                         .contentType(contentType)
                         .build(),
                 RequestBody.fromBytes(conteudo));
+    }
+
+    public void removerPaginaCapitulo(String chave) {
+        if (chave == null || chave.isBlank()) {
+            return;
+        }
+        String chaveLimpa = removerBarraInicial(chave);
+        try {
+            s3Client.deleteObject(
+                    DeleteObjectRequest.builder()
+                            .bucket(propriedades.bucketCapitulos())
+                            .key(chaveLimpa)
+                            .build());
+        } catch (SdkException ex) {
+            log.warn("Não foi possivel remover objeto antigo '{}' do bucket '{}' ", chaveLimpa,
+                    propriedades.bucketCapitulos(), ex);
+        }
     }
 
     public String gerarUrlAssinadaPagina(String chave) {

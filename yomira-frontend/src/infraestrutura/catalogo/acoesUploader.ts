@@ -1,5 +1,7 @@
 "use server";
 
+import { listarCapitulosDaObra, type CapituloResumo, type ObraResumo } from "./catalogoApi";
+import { buscarCapituloPorId } from "@/infraestrutura/leitura/leituraApi";
 import { revalidatePath } from "next/cache";
 import { requisitarApiServidor } from "@/infraestrutura/api/clienteServidor";
 import { ErroApiYomira } from "@/infraestrutura/api/problemDetail";
@@ -244,4 +246,154 @@ export async function acaoAtualizarCapaObraExistente(
         return { erro: "Erro inesperado" }
     }
 
+
+
+}
+
+export async function acaoListarCapitulosModeracao(
+    obraId: string,
+): Promise<CapituloResumo[]> {
+    const tokenJwt = await obterTokenSessao();
+    if (!tokenJwt || !obraId) return [];
+    return listarCapitulosDaObra(obraId, tokenJwt);
+}
+
+export async function acaoCarregarOrdensCapituloModeracao(
+    capituloId: string,
+): Promise<number[]> {
+    const tokenJwt = await obterTokenSessao();
+    if (!tokenJwt || !capituloId) return [];
+    const detalhe = await buscarCapituloPorId(capituloId, tokenJwt);
+    return detalhe.paginas.map((p) => p.ordem);
+}
+
+export interface ResultadoModeracaoPaginas {
+    erro?: string;
+    sucesso?: string;
+    novasOrdens?: number[];
+}
+
+export async function acaoSubstituirPaginaIndividualModeracao(
+    formData: FormData,
+): Promise<ResultadoModeracaoPaginas> {
+    const [tokenJwt, usuario] = await Promise.all([
+        obterTokenSessao(),
+        obterUsuarioLogado(),
+    ]);
+
+    if (!tokenJwt || !usuario) {
+        return { erro: "Sua sessão expirou. Faça login novamente." };
+    }
+    if (usuario.papel !== "MODERADOR" && usuario.papel !== "ADMINISTRADOR") {
+        return { erro: "Apenas a Moderação pode substituir páginas publicadas." };
+    }
+
+    const capituloId = String(formData.get("capituloId") ?? "").trim();
+    const ordem = Number(formData.get("ordem"));
+    const motivo = String(formData.get("motivo") ?? "").trim();
+    const arquivo = formData.get("arquivo");
+
+    if (!capituloId || !Number.isInteger(ordem) || ordem < 1) {
+        return { erro: "Capítulo ou número da página inválido." };
+    }
+    if (usuario.papel === "MODERADOR" && !motivo) {
+        return { erro: "O motivo é obrigatório para ações da Moderação." };
+    }
+    if (!(arquivo instanceof File) || arquivo.size === 0) {
+        return { erro: "Selecione a nova imagem da página (PNG, JPEG ou WebP)." };
+    }
+
+    try {
+        const corpo = new FormData();
+        corpo.append("arquivo", arquivo);
+        if (motivo) {
+            corpo.append("motivo", motivo);
+        }
+
+        const atualizado = await requisitarApiServidor<{
+            paginas: { ordem: number }[];
+        }>(
+            `/api/v1/capitulos/${encodeURIComponent(capituloId)}/paginas/${ordem}`,
+            {
+                method: "PATCH",
+                tokenJwt,
+                body: corpo,
+            },
+        );
+
+        revalidatePath(`/ler/${capituloId}`);
+        return {
+            sucesso: `Página #${ordem} substituída e registrada na auditoria!`,
+            novasOrdens: atualizado.paginas.map((p) => p.ordem),
+        };
+    } catch (erro) {
+        if (erro instanceof ErroApiYomira) {
+            return { erro: erro.message };
+        }
+        return { erro: "Erro inesperado ao substituir a página." };
+    }
+}
+
+export async function acaoSubstituirLotePaginasModeracao(
+    formData: FormData,
+): Promise<ResultadoModeracaoPaginas> {
+    const [tokenJwt, usuario] = await Promise.all([
+        obterTokenSessao(),
+        obterUsuarioLogado(),
+    ]);
+
+    if (!tokenJwt || !usuario) {
+        return { erro: "Sua sessão expirou. Faça login novamente." };
+    }
+    if (usuario.papel !== "MODERADOR" && usuario.papel !== "ADMINISTRADOR") {
+        return { erro: "Apenas a Moderação pode substituir páginas publicadas." };
+    }
+
+    const capituloId = String(formData.get("capituloId") ?? "").trim();
+    const motivo = String(formData.get("motivo") ?? "").trim();
+    const arquivos = formData
+        .getAll("paginas")
+        .filter((item): item is File => item instanceof File && item.size > 0);
+
+    if (!capituloId) {
+        return { erro: "Selecione um capítulo válido." };
+    }
+    if (usuario.papel === "MODERADOR" && !motivo) {
+        return { erro: "O motivo é obrigatório para ações da Moderação." };
+    }
+    if (arquivos.length === 0) {
+        return { erro: "Selecione pelo menos 1 página para substituir o capítulo." };
+    }
+
+    try {
+        const corpo = new FormData();
+        for (const arq of arquivos) {
+            corpo.append("arquivos", arq);
+        }
+        if (motivo) {
+            corpo.append("motivo", motivo);
+        }
+
+        const atualizado = await requisitarApiServidor<{
+            paginas: { ordem: number }[];
+        }>(
+            `/api/v1/capitulos/${encodeURIComponent(capituloId)}/paginas/moderacao`,
+            {
+                method: "PUT",
+                tokenJwt,
+                body: corpo,
+            },
+        );
+
+        revalidatePath(`/ler/${capituloId}`);
+        return {
+            sucesso: `Capítulo regravado com ${atualizado.paginas.length} página(s) e registrado na auditoria!`,
+            novasOrdens: atualizado.paginas.map((p) => p.ordem),
+        };
+    } catch (erro) {
+        if (erro instanceof ErroApiYomira) {
+            return { erro: erro.message };
+        }
+        return { erro: "Erro inesperado ao substituir as páginas do capítulo." };
+    }
 }

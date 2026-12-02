@@ -19,11 +19,16 @@ export interface ObraResumo {
     status: "EM_LANCAMENTO" | "HIATO" | "FINALIZADA" | "CANCELADA";
     urlCapa: string | null;
     generos: GeneroResumo[];
+    criadoEm: string;
+    atualizadoEm: string;
 }
 
 export interface CapituloResumo {
-    id: string
-    nome: string | null;
+    id: string;
+    obraId: string;
+    numero: number;
+    titulo: string | null;
+    criadoEm: string;
 }
 
 export interface PaginaSpring<T> {
@@ -52,16 +57,16 @@ export async function listarObrasPublicas(params?: {
     );
 }
 
-export async function listarCapitulosDaObra(params?: {
-    nome?: string;
-}): Promise<PaginaSpring<CapituloResumo>> {
-    const query = new URLSearchParams();
-    if (params?.nome?.trim()) query.set("titulo", params.nome.trim());
+export async function listarCapitulosDaObra(
+    obraId: string,
+    tokenJwt: string,
+): Promise<CapituloResumo[]> {
 
-    const sufixo = query.toString() ? `?${query.toString()}` : "";
-    return requisitarApiServidor<ObraResumo>(
-        `/api/v1/catalogo/obras${sufixo}`,
-    );
+    return requisitarApiServidor<CapituloResumo[]>(
+        `/api/v1/capitulos/obras/${encodeURIComponent(obraId)}`,
+        { tokenJwt }
+    )
+
 }
 
 export async function buscarObraPorSlug(slug: string): Promise<ObraResumo> {
@@ -72,7 +77,7 @@ export async function buscarObraPorSlug(slug: string): Promise<ObraResumo> {
 
 export async function buscarObraPorId(id: string): Promise<ObraResumo> {
     return requisitarApiServidor<ObraResumo>(
-        `/api/v1/catalogo/obras/${encodeURIComponent(id)}`,
+        `/api/v1/catalogo/obras/id/${encodeURIComponent(id)}`,
     );
 }
 

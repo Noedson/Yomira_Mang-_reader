@@ -3,18 +3,28 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const ITENS_MENU = [
-    { href: "/uploader", rotulo: "+ Cadastrar obra" },
-    { href: "/uploader/capitulos", rotulo: "+ Publicar capítulo" },
-    { href: "/uploader/capas", rotulo: "✦ Gerenciar capas" },
-];
 
-export function MenuLateralUploader() {
+interface PropriedadesMenuLateral {
+    ehModeracaoOuAcima: boolean;
+}
+
+export function MenuLateralUploader({
+    ehModeracaoOuAcima,
+}: PropriedadesMenuLateral) {
     const caminhoAtual = usePathname();
+
+    const itensMenu = [
+        { href: "/uploader", rotulo: "+ Cadastrar obra" },
+        { href: "/uploader/capitulos", rotulo: "+ Publicar capítulo" },
+        { href: "/uploader/capas", rotulo: "✦ Gerenciar capas" },
+        ...(ehModeracaoOuAcima
+            ? [{ href: "/uploader/paginas", rotulo: "✦ Revisar páginas" }]
+            : []),
+    ];
 
     return (
         <nav className="mt-6 flex flex-col gap-1.5 text-sm">
-            {ITENS_MENU.map((item) => {
+            {itensMenu.map((item) => {
                 const ativo = caminhoAtual === item.href;
 
                 return (
