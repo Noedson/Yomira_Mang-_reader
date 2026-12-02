@@ -1,3 +1,5 @@
+import { BarraNavegacao } from "@/componentes/BarraNavegacao";
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Fraunces, Manrope } from "next/font/google";
 import "./globals.css";
@@ -33,6 +35,9 @@ export default function RootLayout({
       className={`${manrope.variable} ${fraunces.variable}`}
     >
       <body className="min-h-screen bg-fundo text-texto-principal antialiased">
+        <Suspense fallback={<div className="h-16 border-b border-borda-sutil bg-fundo" />}>
+          <BarraNavegacao />
+        </Suspense>
         {children}
       </body>
     </html>

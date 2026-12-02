@@ -2,6 +2,7 @@ package com.yomira.compartilhado;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -14,6 +15,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import com.yomira.administracao.AdministracaoServico;
 import com.yomira.administracao.FiltroModoPlataforma;
 import com.yomira.identidade.FiltroAutenticacaoJwt;
+
+import org.springframework.beans.factory.annotation.Value;
 
 @Configuration
 @EnableWebSecurity
@@ -30,7 +33,11 @@ public class ConfiguracaoDeSeguranca {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             FiltroAutenticacaoJwt filtroAutenticacaoJwt,
-            AdministracaoServico administracaoServico) throws Exception {
+            AdministracaoServico administracaoServico,
+            StringRedisTemplate redisTemplate,
+            @Value("${yomira.seguranca.rate-limit.ativo:true}") boolean rateLimitAtivo,
+            @Value("${yomira.seguranca.rate-limit.requisicoes-por-minuto:120}") long limitePorMinuto)
+            throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(
@@ -70,6 +77,8 @@ public class ConfiguracaoDeSeguranca {
                                 .anyRequest()
                                 .authenticated())
                 .addFilterBefore(filtroAutenticacaoJwt, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new FiltroRatingLimiting(redisTemplate, rateLimitAtivo, limitePorMinuto),
+                        FiltroAutenticacaoJwt.class)
                 .addFilterAfter(new FiltroModoPlataforma(administracaoServico), FiltroAutenticacaoJwt.class);
         return http.build();
     }

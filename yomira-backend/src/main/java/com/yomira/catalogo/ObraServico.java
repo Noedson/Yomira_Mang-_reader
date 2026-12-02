@@ -2,6 +2,9 @@ package com.yomira.catalogo;
 
 import com.yomira.compartilhado.tratamentoDeExcecao.RecursoNaoEncontradoExcecao;
 import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
+
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -16,7 +19,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
 @Service
@@ -34,6 +36,7 @@ public class ObraServico {
     }
 
     @Transactional
+    @CacheEvict(value = "obras-por-slug", allEntries = true)
     public DadoObraResposta cadastrar(DadosCadastroObra dados) {
         String tituloLimpo = dados.titulo().trim();
         String slug = gerarSlug(tituloLimpo);
@@ -56,6 +59,7 @@ public class ObraServico {
     }
 
     @Transactional
+    @CacheEvict(value = "obras-por-slug", allEntries = true)
     public DadoObraResposta atualizarMetadados(UUID id, DadosCadastroObra dados) {
         Obra obra = obraRepositorio.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo."));
@@ -121,6 +125,7 @@ public class ObraServico {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(value = "obras-por-slug", key = "#slug.trim().toLowerCase()")
     public DadoObraResposta buscarPorSlug(String slug) {
         Obra obra = obraRepositorio.findBySlugIgnoreCase(slug.trim())
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo."));
@@ -142,6 +147,7 @@ public class ObraServico {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable("generos")
     public List<DadosGeneroResposta> listarGenero() {
 
         return generoRepositorio.findAllByOrderByNomeAsc()
@@ -151,6 +157,7 @@ public class ObraServico {
     }
 
     @Transactional
+    @CacheEvict(value = "obras-por-slug", allEntries = true)
     public DadoObraResposta definirGeneroDaObra(UUID obraId, Set<UUID> generosIds) {
 
         Obra obra = obraRepositorio.findById(obraId)
@@ -166,6 +173,7 @@ public class ObraServico {
     }
 
     @Transactional
+    @CacheEvict(value = "obras-por-slug", allEntries = true)
     public DadoObraResposta atualizarCapa(UUID obraId, MultipartFile arquivoCapa) {
         Obra obra = obraRepositorio.findById(obraId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não Encontrado no catalogo."));
