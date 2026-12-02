@@ -134,6 +134,7 @@ public class ObraServico {
     }
 
     @Transactional
+    @CacheEvict(value = "generos", allEntries = true)
     public DadosGeneroResposta cadastrarGenero(DadosCadastroGenero dados) {
         String nomeLimpo = dados.nome().trim();
         String slug = gerarSlug(nomeLimpo);
@@ -178,6 +179,22 @@ public class ObraServico {
         Obra obra = obraRepositorio.findById(obraId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não Encontrado no catalogo."));
 
+        if (obra.getUrlCapa() != null && !obra.getUrlCapa().isBlank()) {
+            throw new RegraDeNegocioExcecao(
+                    "Esta obra já possui capa definida. Apenas a Moderação e Administradores podem substituir capas existentes");
+        }
+
+        String novaUrlCapa = armazenamentoCapaServico.validarEArmazenarCapa(obra.getId(), arquivoCapa);
+        obra.atualizarCapa(novaUrlCapa);
+        return DadoObraResposta.resposta(obra);
+    }
+
+    @Transactional
+    @CacheEvict(value = "obras-por-slug", allEntries = true)
+    public DadoObraResposta substituirCapaModeracao(UUID obraId, MultipartFile arquivoCapa) {
+        Obra obra = obraRepositorio.findById(obraId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo."));
+
         String novaUrlCapa = armazenamentoCapaServico.validarEArmazenarCapa(obra.getId(), arquivoCapa);
         obra.atualizarCapa(novaUrlCapa);
         return DadoObraResposta.resposta(obra);
@@ -188,7 +205,7 @@ public class ObraServico {
         return obraRepositorio.existsById(obraId);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public DadoObraResposta buscarPorId(UUID obraId) {
         Obra obra = obraRepositorio.findById(obraId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo."));

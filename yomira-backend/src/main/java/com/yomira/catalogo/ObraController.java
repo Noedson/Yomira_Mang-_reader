@@ -19,12 +19,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import io.micrometer.core.ipc.http.HttpSender.Response;
+
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 
 @RestController
@@ -72,6 +73,12 @@ public class ObraController {
         return ResponseEntity.ok(resposta);
     }
 
+    @GetMapping("/id/{id}")
+    public ResponseEntity<DadoObraResposta> buscarPorId(
+            @PathVariable UUID id) {
+        return ResponseEntity.ok(obraServico.buscarPorId(id));
+    }
+
     @PostMapping("/generos")
     public ResponseEntity<DadosGeneroResposta> cadastrarGenero(
             @Valid @RequestBody DadosCadastroGenero dados) {
@@ -101,6 +108,13 @@ public class ObraController {
             @PathVariable UUID id,
             @RequestParam("arquivo") MultipartFile arquivo) {
         return ResponseEntity.ok(obraServico.atualizarCapa(id, arquivo));
+    }
+
+    @PutMapping(value = "/{id}/capa", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DadoObraResposta> substituirCapaModeracao(
+            @PathVariable UUID id,
+            @RequestParam("arquivo") MultipartFile arquivo) {
+        return ResponseEntity.ok(obraServico.substituirCapaModeracao(id, arquivo));
     }
 
 }

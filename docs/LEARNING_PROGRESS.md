@@ -3,9 +3,15 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Fase Atual:** Fase 11 Concluída — **Todos os 9 Módulos Base do Monólito Modular (`compartilhado`, `identidade`, `catalogo`, `capitulo`, `leitura`, `biblioteca`, `comentarios`, `notificacoes` e `administracao`) 100% implementados e testados!**
-- **Última Tarefa Concluída:** **Passos 1 e 2 do Object Storage S3/MinIO concluídos** — container `yomira-minio` (`cgr.dev/chainguard/minio:latest`, devido à restrição de pull anônimo da MinIO em 2026) configurado e validado no `docker-compose.yml`, variáveis `STORAGE_*` documentadas no `.env.example`, dependência `software.amazon.awssdk:s3` (`2.31.18`) adicionada ao `pom.xml` e propriedades `yomira.armazenamento.*` mapeadas no `application.properties`. *(Antes disso: Etapa 1 do Frontend `yomira-frontend/` concluída e validada.)*
-- **Próxima Tarefa:** **Passo 3 do Object Storage S3/MinIO** (criar `com.yomira.compartilhado.armazenamento` com `ConfiguracaoArmazenamentoS3` e `ArmazenamentoObjetoServico`, integrar em `ArmazenamentoCapaServico` e rodar `.\mvnw.cmd test`) → em seguida, **Etapa 2 do Frontend — Catálogo Público** (seguindo os mockups em `docs/design-referenceseditorial-cosmico/`).
+- **Fase Atual:** Fase 11.5 Concluída + **Infraestrutura Pré-Produção (MinIO/S3, Redis Rate Limit & Cache, Stress Test k6) e Fundação + Auth/Catálogo/Uploader do Frontend (`yomira-frontend/`) integrados e validados!**
+- **Última Tarefa Concluída:**
+  1. **Aquecimento Pré-`V12` (`P0.1`) 100% concluído** (`33/33` testes verdes com JWT real, `DadosCapituloResumoResposta` eliminando N+1/exposição de páginas na listagem e filtros combinados corrigidos).
+  2. **Object Storage S3/MinIO completo** (`com.yomira.compartilhado.armazenamento`: upload real de capas públicas em `yomira-capas` e páginas privadas em `yomira-capitulos` com URLs pré-assinadas de 5 min).
+  3. **Stress Test k6 (`1.000 VUs`, `0,00%` erro) + Tuning Java 21** (Virtual Threads + HikariCP `30`) e **Integração Redis** (Cache em `ObraServico` + `FiltroRatingLimiting` barrando `99,29%` de rajadas abusivas com `429`).
+  4. **Frontend Editorial Cósmico (`yomira-frontend/`)** com sessão BFF `HttpOnly` (`/entrar`), `BarraNavegacao`, Home conectada ao catálogo real e Área do Uploader (`/uploader`) subindo capas reais ao MinIO.
+- **Próxima Tarefa:**
+  - **Frente Frontend:** Construir **Publicar Capítulo (`/uploader/capitulos`)** com upload múltiplo ordenado → **Página de Detalhes da Obra (`/obras/[slug]`)** → **Leitor em `<canvas>` (`/ler/[capituloId]`)** consumindo URLs Pré-Assinadas *(além de revisar pequenos ajustes técnicos detectados em `ConfiguracaoCache` e `FiltroRatingLimiting`)*.
+  - **Frente Backend (`Fase 12`):** Migração `V12__criar_sistema_scans_e_vinculos.sql` e módulo `com.yomira.scan`.
 
 ---
 
@@ -124,6 +130,17 @@
     - **Cache `volatile` e Isolamento Transacional:** Cache em memória `private volatile ModoOperacaoPlataforma modoEmCache` no `AdministracaoServico` para eliminar queries repetitivas ao banco a cada requisição HTTP no `FiltroModoPlataforma`, aprendendo na prática como o rollback de testes `@Transactional` desfaz alterações no PostgreSQL mas não reverte variáveis em memória na JVM (*Dirty Cache*).
     - **Blindagem de Contratos REST, Anti-Scraping e Anti-Nuke:** Tratamento explícito RFC 9457 (`ProblemDetail`) para `DataIntegrityViolationException` (`409 Conflict`), payloads malformados (`400 Bad Request`) e uploads acima do limite (`413 Payload Too Large`); teto de paginação profunda (`page <= 20`) e busca mínima de 3 caracteres em `ObraServico.listar`; proteção contra rebaixamento entre Administradores, bloqueio de datas passadas em `apoiadorAte` e trava *Anti-Nuke* em `CapituloServico.enviarPaginas` impedindo sobrescrita de capítulos já publicados.
 
+### Fase 11.6 — Object Storage (S3/MinIO), Performance (Virtual Threads + k6), Redis e Frontend BFF
+30. **Object Storage Compatível com S3 (`AWS SDK v2` + `MinIO`) e Segregação Público vs. Privado:**
+    - Separação física e de acesso entre mídias: bucket `yomira-capas` público apenas para leitura (`download`) servindo a vitrine, e bucket `yomira-capitulos` estritamente **`PRIVATE`**, onde o banco salva apenas o caminho relativo (`/capitulos/...`) e o backend assina URLs efêmeras (`S3Presigner`, expiração de `5 min`) sob demanda apenas para leitores autenticados.
+    - Uso de `pathStyleAccessEnabled(true)` para compatibilidade local com MinIO (`cgr.dev/chainguard/minio:latest`) mantendo portabilidade imediata para Cloudflare R2 / AWS S3 via variáveis `.env`.
+31. **Teste de Carga Real (`Grafana k6`), *Virtual Threads* (Java 21) e Proteção de Borda com Redis:**
+    - Validação empírica de concorrência com rampa até **1.000 usuários virtuais simultâneos**, comprovando o impacto de `spring.threads.virtual.enabled=true` + dimensionamento do pool HikariCP (`maximum-pool-size=30`) na redução de latência sob I/O bloqueante.
+    - Rate Limiting distribuído com Redis (`INCR` atômico + `EXPIRE` de janela fixa no `FiltroRatingLimiting`, registrado explicitamente antes do `FiltroAutenticacaoJwt` na `SecurityFilterChain`) barrando rajadas na borda (`429 Too Many Requests` em formato RFC 9457) antes de consumir CPU de BCrypt/JWT ou conexões do PostgreSQL.
+32. **Arquitetura BFF (*Backend for Frontend*) no Next.js 16 e Segurança de Sessão sem `localStorage`:**
+    - Isolamento da URL interna da API (`YOMIRA_API_URL` sem `NEXT_PUBLIC_`) com `import "server-only"`, validação anti-SSRF de caminhos relativos e armazenamento do JWT exclusivamente em cookie `HttpOnly` + `SameSite=Lax` (`sessao.ts`), eliminando exfiltração de token via XSS no navegador.
+    - Uso de *Server Actions* (`useActionState`) para autenticação (`/entrar`) e upload multiparte de capas (`/uploader`) diretamente do servidor Next.js para o backend Spring Boot + MinIO.
+
 ---
 
 ## 🛠️ O que foi Implementado
@@ -207,23 +224,34 @@
   - `ConfigurcaoFiltrosIdentidade.java` desabilitando o auto-registro duplicado do `FiltroAutenticacaoJwt` no container Servlet (`FilterRegistrationBean.setEnabled(false)`).
   - Blindagem Anti-IDOR discreta (`404 Not Found`) em `ComentarioServico.editar` e `deletar`.
   - Novos `@ExceptionHandler` (`400`, `409` incluindo `ObjectOptimisticLockingFailureException`, `413`) com chave `"timestamp"` padronizada em `TratadorGlobalDeExcecoes.java`, blindagem anti-scraping (`page <= 20` e busca >= 3 chars) em `ObraServico.java`, trava *Anti-Nuke* de páginas e disparo de notificação somente após publicação das páginas em `CapituloServico.java`.
+- **Fase 11.6 (Concluída — Aquecimento Pré-`V12`, Object Storage MinIO/S3, Redis e Frontend Inicial):**
+  - **Aquecimento Pré-`V12` (`P0.1`):** `DadosCapituloResumoResposta.java` em `CapituloServico.listarPorObra` (ocultando capítulos vazios e eliminando N+1/vazamento de páginas na listagem), correção de filtros combinados em `ObraServico.listar` e `BibliotecaServico.listarMinhaBiblioteca`, bloqueio de progresso em capítulos vazios (`LeituraServico`), limites `multipart` (`5MB` / `250MB`) e migração de `ObraControllerTests` / `CapituloControllerTests` para tokens JWT reais (`33/33` testes verdes).
+  - **Object Storage (`com.yomira.compartilhado.armazenamento`):** Container `yomira-minio` (`cgr.dev/chainguard/minio:latest`) no `docker-compose.yml`, AWS SDK v2 (`2.31.18`), `PropriedadesArmazenamento.java`, `ConfiguracaoArmazenamento.java`, `ArmazenamentoObjeto.java`, upload real de capas públicas (`yomira-capas`) e páginas privadas (`yomira-capitulos`) com URLs Pré-Assinadas de 5 min em `GET /api/v1/capitulos/{id}`.
+  - **Performance, Carga e Redis:** `docs/load-test/stress-test.js` (k6), `spring.threads.virtual.enabled=true` + HikariCP `30`, `spring-boot-starter-data-redis` + `spring-boot-starter-cache`, `ConfiguracaoCache.java`, `@Cacheable`/`@CacheEvict` em `ObraServico` e `FiltroRatingLimiting.java` (*package-private*, encadeado na `SecurityFilterChain`).
+  - **Frontend Editorial Cósmico (`yomira-frontend/`):** Sessão BFF em cookie `HttpOnly` (`sessao.ts`, `acoesAutenticacao.ts`), `BarraNavegacao.tsx`, `/entrar` (`FormularioEntrar.tsx`), Home conectada ao catálogo real (`page.tsx` + `catalogoApi.ts`) e Área do Uploader (`/uploader` com `FormularioCadastroObra.tsx` e `acoesUploader.ts` enviando capas ao MinIO).
 
 ---
 
 ## ⚖️ Decisões Técnicas Importantes
-- **Java 21 LTS** e **Spring Boot 4.1.3** definidos como base do backend.
+- **Java 21 LTS** (com *Virtual Threads* ativas) e **Spring Boot 4.1.3** definidos como base do backend.
 - **Sem Lombok:** Uso de recursos nativos do Java 21 (`record`) e getters explícitos nas entidades JPA para evitar armadilhas de `equals/hashCode` e `LazyInitializationException`.
-- **Monólito Modular** com nomes de pacotes de domínio em **português** (Linguagem Ubíqua) e pacote plano por módulo para aproveitar visibilidade *package-private* nos repositórios.
-- **Subprojeto `yomira-backend/`** mantido em diretório próprio na raiz para permitir futura separação limpa com o frontend.
-- **Flyway + `ddl-auto=validate`** como única forma de criação e alteração de tabelas no PostgreSQL (sempre criar a migração SQL `V2`, `V3`... antes da `@Entity` Java).
+- **Monólito Modular** com nomes de pacotes de domínio em **português** (Linguagem Ubíqua) e pacote plano por módulo para aproveitar visibilidade *package-private* nos repositórios e filtros de segurança.
+- **Subprojetos `yomira-backend/` e `yomira-frontend/`** na raiz: Next.js 16 (App Router) operando como **BFF** para guardar o JWT em cookie `HttpOnly` (jamais em `localStorage`).
+- **Flyway + `ddl-auto=validate`** como única forma de criação e alteração de tabelas no PostgreSQL (sempre criar a migração SQL `V1`..`V11` antes da `@Entity` Java).
 - **BCrypt com Fator de Custo 12** via interface `PasswordEncoder` do Spring Security para hashing de senhas.
+- **Object Storage S3-Compatible (MinIO local → Cloudflare R2 em nuvem):** Capas em bucket público de leitura (`yomira-capas`) e páginas de capítulos em bucket `PRIVATE` (`yomira-capitulos`) com caminhos relativos no banco e entrega via URLs Pré-Assinadas de 5 minutos.
+- **Redis (`yomira-redis`) como camada auxiliar:** Rate Limiting na borda (`FiltroRatingLimiting`) e cache de leituras de catálogo, nunca como fonte primária de verdade.
 
 ---
 
 ## 🧪 Testes e Validações Realizadas
-- Validação de sintaxe e injeção de variáveis com `docker compose config` e `docker compose up -d`.
-- Inspeção direta no container PostgreSQL confirmando as migrações `V1__init_schemas.sql`, `V2__criar_tabela_do_usuario.sql`, `V3__criar_tabela_de_obras.sql` e `V4__criar_tabelas_generos_e_obras_generos.sql`.
-- Execução da suíte de testes (`.\mvnw.cmd test`) passando com sucesso (`YomiraBackendApplicationTests`, `UsuarioRepositorioTests`, `UsuarioServicoTests`, `TokenServicoTests`, `UsuarioControllerTests` e `ObraControllerTests` — validando cadastro, login JWT, RBAC de catálogo, slugs `NFKD`, gêneros dinâmicos e inspeção de *Magic Bytes* de PNG contra upload malicioso).
+- Validação de sintaxe e injeção de variáveis com `docker compose config` e `docker compose up -d` (`yomira-bancoDeDados-postgresql`, `yomira-redis` e `yomira-minio`).
+- Inspeção direta no PostgreSQL confirmando todas as migrações `V1` a `V11` (incluindo trigger forense `trg_logs_auditoria_admin_imutavel`).
+- Execução completa da suíte automatizada (`.\mvnw.cmd test`) com **`33/33` testes verdes (`BUILD SUCCESS`)**, cobrindo todos os 9 módulos com autenticação JWT real, RBAC, anti-IDOR, *Magic Bytes*, *Soft Delete* forense e os 4 Modos de Operação da Plataforma.
+- **Teste de Estresse com Grafana k6 (`docs/load-test/stress-test.js`):**
+  - Rampa até **1.000 VUs simultâneos** sustentada com **`0,00%` de erro** (`18.515` requisições, `~296 req/s`, latência mínima reduzida de `17.17 ms` para `5.20 ms` após Virtual Threads + HikariCP `30`).
+  - Validação do `FiltroRatingLimiting` no Redis barrando **`33.968` requisições abusivas (`99,29%`)** com `429 Too Many Requests` antes de atingir o PostgreSQL (`517 req/s`).
+- Validação ponta a ponta do `yomira-frontend/` (`pnpm lint` limpo, `http://localhost:3000` respondendo `200`, login/cadastro via cookie `HttpOnly` e cadastro de obra com upload real de capa no MinIO).
 
 ---
 
@@ -242,40 +270,37 @@
   - **Apoiador / Assinante (*Entitlement*):** não é um `PapelUsuario`, pois tem ciclo de vida temporal (expiração/renovação) e pode coexistir com qualquer papel. Os privilégios do apoiador serão discutidos em momento oportuno.
   - **Scans (Escopo Local):** um `LEITOR` pode criar uma Scan (continuando `LEITOR` globalmente) e torna-se `LIDER` dela, podendo convidar membros (participação por convite) e transferir a liderança para outro membro. Papéis internos da Scan (`PapelNaScan` — futuro): `UPLOADER` (cadastra/sobe capítulos pela Scan; solicita edição de metadados ao `MODERADOR` da Scan), `MODERADOR` (da Scan) e `LIDER`.
 
-### 2. Ponto de Retomada para a Próxima Sessão (Aquecimento Pré-V12 + Fase 12: Scans)
+### 2. Ponto de Retomada Backend — Aquecimento Pré-V12 Concluído & Próxima Fase (`Fase 12: Scans`)
 - **Passo 0 — Garantir Ambiente Ativo:**
-  - Subir containers Docker (`docker compose up -d` para `yomira-bancoDeDados-postgresql` e `yomira-redis`).
-- **Passo 1 — Micro-Etapa de Aquecimento Pré-`V12` (Achados Validados de `docs/AUDITORIA_TECNICA_COMPLETA_2026-11-28.md`):**
-  - ✅ **Concluídos:**
-    - `MÉDIO-03` e `MÉDIO-09 parcial`: `HandlerMethodValidationException` adicionado ao handler `400 Bad Request` em `TratadorGlobalDeExcecoes.java`, e limites `spring.servlet.multipart.max-file-size=5MB` / `max-request-size=250MB` em `application.properties`.
-    - `MÉDIO-05`: Bloqueio de progresso em capítulos vazios (`totalPaginas == 0` → `422 RegraDeNegocioExcecao`) em `LeituraServico.registrarProgresso`.
-  - 🔄 **Em andamento (Retomar na próxima máquina no Passo 3):**
-    - **Corrigir 3 detalhes de compilação/lógica antes de avançar no Passo 3 (`MÉDIO-04`):**
-      1. Em `ObraServico.listar`: restaurar `if (paginacao.getPageNumber() > 20)` no início do método e colocar a palavra **`return`** na linha 96 (`return obraRepositorio.findByTituloContainingIgnoreCaseAndGenerosSlugIgnoreCase(...)`).
-      2. Em `ItemBibliotecaRepositorio`: corrigir o nome do método para `findByUsuarioIdAndStatusAndFavoritoTrueOrderByAtualizadoEmDesc` (faltaram o `Id` em `UsuarioId` e o `And` antes de `FavoritoTrue`).
-      3. Em `BibliotecaServico.listarMinhaBiblioteca`: atribuir `itens = ...;` na linha 52, chamar `findByUsuarioIdAndFavoritoTrueOrderByAtualizadoEmDesc` no `else if (Boolean.TRUE.equals(apenasFavorito))` e manter o `else if (status != null)` para `findByUsuarioIdAndStatusOrderByAtualizadoEmDesc`.
-  - ⏳ **Pendentes do Aquecimento Pré-`V12`:**
-    1. **Eliminar N+1 e Vazamento de Páginas em `CapituloServico.listarPorObra` (`ALTO-03`):** Criar `DadosCapituloResumoResposta` (sem a lista `paginas`, expondo apenas metadados/`quantidadePaginas`) para `GET /api/v1/capitulos/obras/{obraId}`, mantendo as páginas apenas em `GET /api/v1/capitulos/{capituloId}` e ocultando capítulos vazios (`0` páginas) para leitores comuns.
-    2. **Migrar `@WithMockUser` para Token JWT Real nos Testes (`Seção E.3`):** Atualizar `ObraControllerTests` e `CapituloControllerTests` para usar autenticação real de `Usuario` antes de introduzirmos `@AuthenticationPrincipal Usuario` nos controllers de catálogo e capítulo na `V12`.
-- **Passo 2 — Fase 12: Migração `V12__criar_sistema_scans_e_vinculos.sql` e Módulo `com.yomira.scan`:**
+  - Subir containers Docker (`docker compose up -d` para `yomira-bancoDeDados-postgresql`, `yomira-redis` e `yomira-minio`).
+- **Passo 1 — Micro-Etapa de Aquecimento Pré-`V12` (`P0.1` — 100% Concluída):**
+  - ✅ `MÉDIO-03` e `MÉDIO-09 parcial`: `HandlerMethodValidationException` adicionado ao handler `400 Bad Request` em `TratadorGlobalDeExcecoes.java`, e limites `spring.servlet.multipart.max-file-size=5MB` / `max-request-size=250MB` em `application.properties`.
+  - ✅ `MÉDIO-05`: Bloqueio de progresso em capítulos vazios (`totalPaginas == 0` → `422 RegraDeNegocioExcecao`) em `LeituraServico.registrarProgresso`.
+  - ✅ `MÉDIO-04`: Filtros combinados corrigidos em `ObraServico.listar` (`titulo` + `genero` + trava `page <= 20`) e `BibliotecaServico.listarMinhaBiblioteca` (`status` + `apenasFavorito`).
+  - ✅ `ALTO-03`: Criado `DadosCapituloResumoResposta` em `CapituloServico.listarPorObra`, ocultando capítulos vazios para leitores comuns e eliminando *N+1 queries* e vazamento de páginas na listagem da obra.
+  - ✅ `Seção E.3`: Migrados `ObraControllerTests` e `CapituloControllerTests` de `@WithMockUser` para autenticação real com Token JWT (`33/33` testes verdes).
+- **Passo 2 — Fase 12: Migração `V12__criar_sistema_scans_e_vinculos.sql` e Módulo `com.yomira.scan` (Pendente):**
   - Modelar tabelas `scans`, `membros_scans` (`UNIQUE (usuario_id) WHERE papel = 'LIDER'`), `convites_scans`, `obras_scans` (`TITULAR` + `PARCEIRA`), `aprovacoes_scan` e votos (quórum `2/3`: `(totalLideresAtivos * 2 + 2) / 3` com `PESSIMISTIC_WRITE`).
   - Adicionar colunas forenses e de governança em `obras` (`ativa`, `disponivel_adocao`, `criado_por_usuario_id`) e `capitulos` (`scan_id`, `enviado_por_usuario_id`), além de evoluir `chk_notificacoes_tipo` e `chk_auditoria_acao` e implementar exclusão definitiva restrita à Moderação Global.
   - **Teste de Fronteira Obrigatório (`UPLOADER` Global vs. Custódia de Scan):** Validar em 3 atos que um `UPLOADER` global recebe `403` ao tentar publicar em obra de Scan, recebe o convite da Scan (`CONVITE_SCAN` no sininho) mantendo `403` enquanto `PENDENTE`, e só consegue publicar (`201`) após aceitar o convite.
 - **Descartados / Adiados Conscientemente da Auditoria:**
   - *Descartados por conflito arquitetural/UX:* `afterCommit` puro em `modoEmCache` (quebra testes `@Transactional`; mantido `afterCompletion(STATUS_ROLLED_BACK)`), `ON DELETE` em `logs_auditoria_admin` (viola trigger imutável `V11` e trilha forense; LGPD usará anonimização em `usuarios`) e ocultar erro de e-mail duplicado no cadastro sem SMTP.
-  - *Adiados para `P1` (Pré-Produção / Frontend):* Histórico Desduplicado de Capítulos Lidos & Visão Administrativa (*Padrão Netflix VHS* — `historico_capitulos_lidos` com `UNIQUE (usuario_id, capitulo_id)`, contador `quantidade_leituras`, `primeira_leitura_em`/`ultima_leitura_em` e disparo desacoplado por evento sem poluir `logs_auditoria_admin`), Rate Limiting + Redis, `AuthenticationEntryPoint` (`401` vs `403`), paginação das listagens pessoais, Object Storage (MinIO local / Cloudflare R2), perfis `dev`/`prod` e CORS.
+  - *Adiados para `P1`/`P2`:* Histórico Desduplicado de Capítulos Lidos & Visão Administrativa (*Padrão Netflix VHS* — `historico_capitulos_lidos` com `UNIQUE (usuario_id, capitulo_id)`), evolução do Rate Limiting para dupla janela (*burst* + horária + *Velocity Check* por `usuarioId`), `AuthenticationEntryPoint` (`401` vs `403`), paginação das listagens pessoais, validação de dimensões contra *Image Bombs*, perfis `dev`/`prod` e CORS.
 
 ---
 
-## ⚠️ Problemas ou Pendências
-- **Em andamento — Fase 12: Módulo `com.yomira.scan` (Sistema de Scans e Publicação Contextual):**
+## ⚠️ Problemas, Pontos de Atenção na Revisão e Pendências
+- **✅ Pontos Técnicos de Cache, Rate Limit e `.env.example` Resolvidos e Validados (`33/33` testes verdes):**
+  1. Adicionado `@EnableCaching` em `ConfiguracaoCache.java` + `@CacheEvict(value = "generos", allEntries = true)` em `ObraServico.cadastrarGenero`.
+  2. Corrigido `request.getRequestURI()`, separador `"yomira:ratelimit:"`, `UTF-8` e resiliência *Fail-Open* (`try/catch DataAccessException`) em `FiltroRatingLimiting.java`.
+  3. Corrigidos `STORAGE_ENDPOINT=http://localhost:9000` (HTTP local sem TLS) e `MINIO_CONSOLE_PORT=9001` no `.env` e `.env.example`.
+- **Em andamento / Próximo Grande Marco Backend — Fase 12: Módulo `com.yomira.scan`:**
   - **Regras de Domínio Fechadas:**
     1. **Co-liderança permitida na mesma Scan + Quórum de `2/3`:** Uma Scan pode ter **2 ou mais `LIDER`es** simultâneos (invariante: nunca pode cair para 0 líderes ativos com lock pessimista `PESSIMISTIC_WRITE`, e um co-líder não expulsa outro co-líder unilateralmente). Operações vitais (transferência de obra e encerramento da Scan) exigem anuência de **`2/3` dos líderes ativos** (`(totalLideresAtivos * 2 + 2) / 3`).
     2. **Limite de 1 Liderança por Usuário:** Cada usuário só pode ser `LIDER` de **1 Scan** por vez (`UNIQUE (usuario_id) WHERE papel = 'LIDER'`), mas pode participar livremente como `MODERADOR` ou `UPLOADER` convidado em outras Scans.
     3. **Titularidade (`TITULAR` + `PARCEIRA`), Isolamento de Publicação e Transferência com Aceite:** Na tabela `obras_scans`, cada obra de Scan tem no máximo **1 Scan `TITULAR`** (`UNIQUE (obra_id) WHERE tipo_vinculo = 'TITULAR'`) e 0..N Scans `PARCEIRA`s (*Joints*). Enquanto uma obra estiver em posse de uma Scan, **somente membros autorizados da Scan `TITULAR` ou `PARCEIRA`** podem publicar capítulos/páginas nela (o `UPLOADER` global da plataforma só publica em obras pertencentes à plataforma Yomira). A transferência de titularidade exige anuência de `2/3` dos líderes da Scan origem + **aceite** da liderança da Scan destino.
     4. **Proteção Anti-Sabotagem (*Anti-Nuke*) e Tag de Obra Desativada:** Somente a Moderação Global (`MODERADOR`/`ADMINISTRADOR` da plataforma) pode remover definitivamente obras ou capítulos. A liderança/moderação da Scan pode apenas **desativar** a obra (`ativa = false`), ocultando-a do público comum mas mantendo-a visível para a Moderação Global com `tagStatus = "OBRA_DESATIVADA"` para alerta no Frontend.
-  - **Próximo passo (Na próxima sessão):** Criar `com.yomira.scan` e a migração `V12__criar_sistema_scans_e_vinculos.sql`.
-- *(Futuro)* Refresh Token + Cache Redis, integração real com Object Storage (S3/R2) e Frontend Web.
+- *(Futuro)* Refresh Token rotativo no Redis, URLs pré-assinadas vinculadas ao IP + Cloudflare R2 em produção.
 
 ---
 
@@ -284,15 +309,16 @@
   - **Stack:** Next.js `16.4.6` (App Router) + React `19.3.0` + TypeScript estrito + Tailwind CSS `4.3.3` + `pnpm 12.25.1` em `yomira-frontend/` (servidor Next.js completo atuando como **BFF**, mantendo o JWT em cookie `HttpOnly` e fora de `localStorage`).
   - **Identidade Visual:** **Editorial Cósmico** (tema escuro `#0b0d12` / superfícies grafite `#121620`, `#191e2a` / marca violeta `#8b6cff` / acento ciano `#4fd1c5` / fontes `Manrope` para UI e `Fraunces` para títulos editoriais).
   - **Fluxos Mapeados:** Home (pública e autenticada), Detalhes da obra, Leitor (desktop/mobile com preparo para `<canvas>`), Biblioteca, Histórico de leitura, Área de Publicação (`UPLOADER`), Centro de Moderação (`MODERADOR`) e Administração (`ADMINISTRADOR`).
-- **Etapa 1 — Fundação (Concluída e Validada):**
-  - `yomira-frontend/` criado com `pnpm 12.25.1` (Node `v24.18.0`), `.gitignore` ajustado (`!.env.example`) e `.env.example`/`.env.local` com `YOMIRA_API_URL=http://localhost:8080` (sem prefixo `NEXT_PUBLIC_`).
-  - `src/app/globals.css` corrigido com bloco `@theme inline` do Tailwind v4 (incluindo tokens semânticos `--sucesso`, `--alerta`, `--perigo`, `--info`) e `src/app/layout.tsx` com `Manrope` + `Fraunces` via `next/font/google`.
-  - `src/infraestrutura/api/problemDetail.ts` (contrato RFC 9457 + `ErroApiYomira`) e `src/infraestrutura/api/clienteServidor.ts` (`import "server-only"`, validação anti-SSRF de URL/caminho relativo, parser seguro de `ProblemDetail`, `cache: "no-store"`).
-  - `src/app/page.tsx` validada em `http://localhost:3000` (`GET / 200`, `pnpm lint` limpo) com `<Suspense>` compatível com `cacheComponents: true` consumindo `/actuator/health`.
-- **Próxima Etapa — Etapa 2: Catálogo Público (`GET /api/v1/catalogo/obras`):**
-  1. Diagnóstico dos contratos reais do backend (`ObraController`, `DadoObraResposta`, `DadosGeneroResposta`).
-  2. Criação de `src/dominio/catalogo/` (tipos e serviço server-only) e cabeçalho público do Yomira.
-  3. Listagem paginada do catálogo e página de detalhes (`/obras` e `/obras/[slug]`), respeitando `page <= 20` e busca mínima de 3 caracteres.
+- **Etapa 1 & Etapa 2 Parcial — Fundação, Autenticação BFF, Home e Cadastro de Obra (Concluídas e Validadas):**
+  - `yomira-frontend/` criado com `pnpm 12.25.1` (Node `v24.18.0`), `.gitignore` ajustado (`!.env.example`) e `.env.local` com `YOMIRA_API_URL=http://localhost:8080` (sem prefixo `NEXT_PUBLIC_`).
+  - `src/app/globals.css` com `@theme inline` do Tailwind v4, `src/app/layout.tsx` com `Manrope` + `Fraunces` e `BarraNavegacao.tsx` sensível à sessão.
+  - `src/infraestrutura/api/problemDetail.ts` e `clienteServidor.ts` (`import "server-only"`, anti-SSRF, parser RFC 9457).
+  - `src/infraestrutura/autenticacao/sessao.ts` e `acoesAutenticacao.ts` + tela `/entrar` (`FormularioEntrar.tsx` com Login e Cadastro via cookie `HttpOnly`).
+  - Home Editorial Cósmico (`src/app/page.tsx` + `catalogoApi.ts`) consumindo obras e gêneros reais do backend, com suporte a imagens do MinIO local em `next.config.ts`.
+  - Área do Uploader (`/uploader` com `FormularioCadastroObra.tsx`, preview ao vivo e `acoesUploader.ts` cadastrando obra + capa real no MinIO) e **Publicação de Capítulos (`/uploader/capitulos` com `FormularioPublicarCapitulo.tsx`**, ordenação numérica natural de arquivos, reordenação visual `↑`/`↓` e envio multiparte para o bucket privado `yomira-capitulos`).
+- **Próximas Etapas do Frontend:**
+  1. **Página de Detalhes da Obra (`/obras/[slug]`) e Catálogo Filtrável (`/obras`):** Ficha editorial da obra, gêneros, listagem resumida de capítulos (`DadosCapituloResumoResposta`) e integração com Biblioteca/Comentários.
+  2. **Leitor de Capítulos em `<canvas>` (`/ler/[capituloId]`):** Renderização das URLs Pré-Assinadas de 5 min sem expor `<img src>` estático no DOM e marcação de progresso de leitura.
 
 
 ---
@@ -316,5 +342,16 @@
   - Sessão BFF 100% segura via cookie `HttpOnly` (`src/infraestrutura/autenticacao/sessao.ts` e `acoesAutenticacao.ts`, zero `localStorage`).
   - Implementados `BarraNavegacao.tsx`, tela `/entrar` (Login + Cadastro com `useActionState`), Home Editorial Cósmico (`src/app/page.tsx` + `catalogoApi.ts`) conectada ao catálogo real e Área do Uploader (`/uploader` com `FormularioCadastroObra.tsx`, preview ao vivo, botão clicável de capa via `useRef` e upload real para o MinIO via `acoesUploader.ts`).
 - **🔜 Ponto de Retomada na Próxima Sessão:**
-  1. Construir a tela **Publicar Capítulo (`/uploader/capitulos`)** com `<input type="file" multiple />` para subir múltiplas páginas `.webp`/`.png`/`.jpg` ordenadas para o bucket privado `yomira-capitulos`.
-  2. Construir a **Página de Detalhes da Obra (`/obras/[slug]`)** e o **Leitor de Capítulos em `<canvas>` (`/ler/[capituloId]`)** consumindo as URLs Pré-Assinadas do MinIO.
+  1. Construir a **Página de Detalhes da Obra (`/obras/[slug]`)** (exibindo ficha completa e lista de capítulos publicados) e o **Leitor de Capítulos em `<canvas>` (`/ler/[capituloId]`)** consumindo as URLs Pré-Assinadas do MinIO.
+
+### 📅 Registro da Sessão 2026-12-02 — Refinamento Redis/Cache, Bucket Policy S3 e Telas de Capítulos/Capas
+- **✅ Revisão e Blindagem de Cache, Rate Limit e `.env.example` (`33/33` testes verdes):**
+  - Ativado `@EnableCaching` em `ConfiguracaoCache.java` + invalidação `@CacheEvict(value = "generos", allEntries = true)` em `ObraServico.cadastrarGenero`.
+  - Ajustados `request.getRequestURI()`, namespace `"yomira:ratelimit:"`, codificação `UTF-8` e *Fail-Open* (`DataAccessException`) em `FiltroRatingLimiting.java`.
+  - Corrigidos `STORAGE_ENDPOINT=http://localhost:9000` e `MINIO_CONSOLE_PORT=9001` no `.env.example`.
+- **✅ Política Pública Automática de Leitura (`s3:GetObject`) + Segregação de Permissão de Capas (`7/7` testes de Catálogo verdes):**
+  - `ArmazenamentoObjeto.java` aplica automaticamente `PutBucketPolicy` de privilégio mínimo (`s3:GetObject` apenas em `yomira-capas/*`, mantendo `yomira-capitulos` `PRIVATE`).
+  - Segregação REST Anti-Sabotagem em `ObraController` / `ObraServico` / `ConfiguracaoDeSeguranca`: `PATCH /{id}/capa` (`UPLOADER+`) aceita apenas obras ainda sem capa (`422` se já tiver), enquanto `PUT /{id}/capa` (`MODERADOR` e `ADMINISTRADOR` apenas, `403` para `UPLOADER`) substitui capas existentes.
+- **✅ Telas de Publicação de Capítulos (`/uploader/capitulos`) e Gestão de Capas (`/uploader/capas`) (`pnpm lint` e `tsc --noEmit` 100% limpos):**
+  - `bodySizeLimit: "150mb"` em `next.config.ts` e Server Actions `acaoPublicarCapitulosComPagina` + `acaoAtualizarCapaObraExistente` em `acoesUploader.ts`.
+  - Criados `src/app/uploader/capitulos/` (ordenação numérica natural + reordenação `↑`/`↓`/`✕`) e `src/app/uploader/capas/` (filtrando apenas obras sem capa para `UPLOADER` e liberando substituição completa com preview *antes vs. depois* para `MODERADOR`/`ADMINISTRADOR`).

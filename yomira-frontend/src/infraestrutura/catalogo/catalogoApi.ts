@@ -21,6 +21,11 @@ export interface ObraResumo {
     generos: GeneroResumo[];
 }
 
+export interface CapituloResumo {
+    id: string
+    nome: string | null;
+}
+
 export interface PaginaSpring<T> {
     content: T[];
     totalElements: number;
@@ -47,9 +52,27 @@ export async function listarObrasPublicas(params?: {
     );
 }
 
+export async function listarCapitulosDaObra(params?: {
+    nome?: string;
+}): Promise<PaginaSpring<CapituloResumo>> {
+    const query = new URLSearchParams();
+    if (params?.nome?.trim()) query.set("titulo", params.nome.trim());
+
+    const sufixo = query.toString() ? `?${query.toString()}` : "";
+    return requisitarApiServidor<ObraResumo>(
+        `/api/v1/catalogo/obras${sufixo}`,
+    );
+}
+
 export async function buscarObraPorSlug(slug: string): Promise<ObraResumo> {
     return requisitarApiServidor<ObraResumo>(
         `/api/v1/catalogo/obras/${encodeURIComponent(slug)}`,
+    );
+}
+
+export async function buscarObraPorId(id: string): Promise<ObraResumo> {
+    return requisitarApiServidor<ObraResumo>(
+        `/api/v1/catalogo/obras/${encodeURIComponent(id)}`,
     );
 }
 

@@ -80,10 +80,10 @@ async function ConteudoHome() {
               destaquesHero.map((obra, idx) => (
                 <Link
                   key={obra.id}
-                  href={`/obras/${obra.slug}`}
+                  href={`/obras/${obra.id}`}
                   className={`group relative overflow-hidden rounded-xl border border-borda bg-superficie shadow-2xl transition hover:-translate-y-1 ${idx === 1
-                      ? "z-10 h-72 w-48 sm:h-80 sm:w-56 ring-1 ring-marca/40"
-                      : "h-60 w-36 sm:h-68 sm:w-44 opacity-90"
+                    ? "z-10 h-72 w-48 sm:h-80 sm:w-56 ring-1 ring-marca/40"
+                    : "h-60 w-36 sm:h-68 sm:w-44 opacity-90"
                     }`}
                 >
                   <CapaObra obra={obra} />
@@ -132,7 +132,7 @@ async function ConteudoHome() {
               {obras.map((obra) => (
                 <Link
                   key={obra.id}
-                  href={`/obras/${obra.slug}`}
+                  href={`/obras/${obra.id}`}
                   className="group rounded-xl border border-borda-sutil bg-superficie p-2.5 transition hover:border-marca/60 hover:bg-superficie-elevada"
                 >
                   <div className="aspect-[2/3] overflow-hidden rounded-lg bg-superficie-elevada">
@@ -172,7 +172,7 @@ async function ConteudoHome() {
               obras.slice(0, 4).map((obra) => (
                 <Link
                   key={obra.id}
-                  href={`/obras/${obra.slug}`}
+                  href={`/obras/${obra.id}`}
                   className="flex items-center justify-between gap-3 p-3.5 transition hover:bg-superficie-elevada"
                 >
                   <div className="flex min-w-0 items-center gap-3">

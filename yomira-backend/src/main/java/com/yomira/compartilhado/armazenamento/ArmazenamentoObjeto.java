@@ -2,14 +2,19 @@ package com.yomira.compartilhado.armazenamento;
 
 import java.time.Duration;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import jakarta.annotation.PostConstruct;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
+import software.amazon.awssdk.services.s3.model.PutBucketPolicyRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -18,22 +23,33 @@ import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignReques
 @Service
 public class ArmazenamentoObjeto {
 
+    private static final Logger log = LoggerFactory.getLogger(ArmazenamentoObjeto.class);
     private static final Duration DURACAO_URL_ASSINADA = Duration.ofMinutes(5);
 
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;
     private final PropriedadesArmazenamento propriedades;
+    private volatile boolean politicaPublicaCapasAplicada = false;
 
-    /* Construtores */
     public ArmazenamentoObjeto(S3Client s3Client, S3Presigner s3Presigner, PropriedadesArmazenamento propriedades) {
         this.s3Client = s3Client;
         this.s3Presigner = s3Presigner;
         this.propriedades = propriedades;
     }
 
+    @PostConstruct
+    void inicializarBucketsNaSubida() {
+        try {
+            garantirBucketCapasPublicoSomenteLeitura();
+            garantirBucketExiste(propriedades.bucketCapitulos());
+        } catch (SdkException ex) {
+            log.warn("Object Storage indisponível na subida; os buckets serão validados no primeiro upload.", ex);
+        }
+    }
+
     public String salvarCapa(String chave, byte[] conteudo, String contentType) {
-        String chaveLimpa = removerBarraInicial(chave); /* criaremmos esse metodo */
-        garantirBucketExiste(propriedades.bucketCapas());
+        String chaveLimpa = removerBarraInicial(chave);
+        garantirBucketCapasPublicoSomenteLeitura();
 
         s3Client.putObject(
                 PutObjectRequest.builder()
@@ -45,11 +61,10 @@ public class ArmazenamentoObjeto {
 
         String base = propriedades.urlPublicaCapas().replaceAll("/+$", "");
         return base + "/" + chaveLimpa;
-
     }
 
     public void salvarPaginaCapitulo(String chave, byte[] conteudo, String contentType) {
-        String chaveLimpa = removerBarraInicial(chave); /* criaremmos esse metodo */
+        String chaveLimpa = removerBarraInicial(chave);
         garantirBucketExiste(propriedades.bucketCapitulos());
 
         s3Client.putObject(
@@ -59,7 +74,6 @@ public class ArmazenamentoObjeto {
                         .contentType(contentType)
                         .build(),
                 RequestBody.fromBytes(conteudo));
-
     }
 
     public String gerarUrlAssinadaPagina(String chave) {
@@ -78,6 +92,46 @@ public class ArmazenamentoObjeto {
         return s3Presigner.presignGetObject(presignRequest).url().toString();
     }
 
+    private void garantirBucketCapasPublicoSomenteLeitura() {
+        String bucketCapas = propriedades.bucketCapas();
+        garantirBucketExiste(bucketCapas);
+
+        if (politicaPublicaCapasAplicada) {
+            return;
+        }
+
+        // Privilégio mínimo: libera APENAS s3:GetObject (leitura individual de imagem),
+        // mantendo listagem (s3:ListBucket), escrita e exclusão bloqueadas para
+        // anônimos.
+        String politicaJson = """
+                {
+                  "Version": "2012-10-17",
+                  "Statement": [
+                    {
+                      "Sid": "LeituraPublicaApenasDeCapas",
+                      "Effect": "Allow",
+                      "Principal": "*",
+                      "Action": ["s3:GetObject"],
+                      "Resource": ["arn:aws:s3:::%s/*"]
+                    }
+                  ]
+                }
+                """.formatted(bucketCapas);
+
+        try {
+            s3Client.putBucketPolicy(
+                    PutBucketPolicyRequest.builder()
+                            .bucket(bucketCapas)
+                            .policy(politicaJson)
+                            .build());
+            politicaPublicaCapasAplicada = true;
+            log.info("Política pública de leitura (s3:GetObject) aplicada com sucesso no bucket '{}'.", bucketCapas);
+        } catch (S3Exception ex) {
+            log.warn("Provedor S3 não aceitou PutBucketPolicy automático no bucket '{}' (status {}).",
+                    bucketCapas, ex.statusCode());
+        }
+    }
+
     private void garantirBucketExiste(String bucket) {
         try {
             s3Client.headBucket(
@@ -91,7 +145,8 @@ public class ArmazenamentoObjeto {
         } catch (S3Exception ex) {
             if (ex.statusCode() == 404) {
                 s3Client.createBucket(CreateBucketRequest.builder()
-                        .bucket(bucket).build());
+                        .bucket(bucket)
+                        .build());
             } else {
                 throw ex;
             }
@@ -99,9 +154,7 @@ public class ArmazenamentoObjeto {
     }
 
     private String removerBarraInicial(String chave) {
-
         return chave.replaceFirst("^/+", "");
-
     }
 
 }

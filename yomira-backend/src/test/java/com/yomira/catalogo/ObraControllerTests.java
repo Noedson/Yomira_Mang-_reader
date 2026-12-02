@@ -218,7 +218,9 @@ class ObraControllerTests {
 
         @Test
         void deveAceitarCapaPngValidadeERejeitarArquivoMaliciosoDisfarcadoDePng() throws Exception {
-                String token = gerarToken("uploader3@yomira.com", PapelUsuario.UPLOADER);
+                String tokenUploader = gerarToken("uploader3@yomira.com", PapelUsuario.UPLOADER);
+                String tokenModerador = gerarToken("moderador-capa@yomira.com", PapelUsuario.MODERADOR);
+
                 DadoObraResposta obra = obraServico.cadastrar(new DadosCadastroObra(
                                 "Hunter x Hunter",
                                 null,
@@ -226,7 +228,20 @@ class ObraControllerTests {
                                 "Yoshiro Togashi",
                                 TipoObra.MANGA,
                                 StatusObra.HIATO));
-                // 1. Magic Bytes reais de um cabeçalho PNG (89 50 4E 47 0D 0A 1A 0A + 4 bytes)
+
+                // 1. Arquivo malicioso (script) disfarçado de .png em obra ainda sem capa ->
+                // 422
+                MockMultipartFile arquivoMalicioso = new MockMultipartFile(
+                                "arquivo",
+                                "exploit.png",
+                                MediaType.IMAGE_PNG_VALUE,
+                                "<script>alert('xss')</script>".getBytes());
+                mockMvc.perform(multipart(HttpMethod.PATCH, "/api/v1/catalogo/obras/" + obra.id() + "/capa")
+                                .file(arquivoMalicioso).header("Authorization", "Bearer " + tokenUploader))
+                                .andExpect(status().isUnprocessableEntity())
+                                .andExpect(jsonPath("$.status").value(422));
+
+                // 2. Uploader define a primeira capa válida (obra estava sem capa) -> 200 OK
                 byte[] bytesPngValido = new byte[] {
                                 (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D
                 };
@@ -236,22 +251,25 @@ class ObraControllerTests {
                                 MediaType.IMAGE_PNG_VALUE,
                                 bytesPngValido);
                 mockMvc.perform(multipart(HttpMethod.PATCH, "/api/v1/catalogo/obras/" + obra.id() + "/capa")
-                                .file(arquivoPngReal).header("Authorization", "Bearer " + token))
+                                .file(arquivoPngReal).header("Authorization", "Bearer " + tokenUploader))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.urlCapa",
                                                 containsString("yomira-capas/" + obra.id() + "/")))
                                 .andExpect(jsonPath("$.urlCapa", containsString(".png")));
-                // 2. Arquivo malicioso (texto/script) disfarçado com extensão .png e
-                // Content-Type image/png
-                MockMultipartFile arquivoMalicioso = new MockMultipartFile(
-                                "arquivo",
-                                "exploit.png",
-                                MediaType.IMAGE_PNG_VALUE,
-                                "<script>alert('xss')</script>".getBytes());
+
+                // 3. Uploader tenta sobrescrever capa já existente via PATCH (422) ou PUT (403)
                 mockMvc.perform(multipart(HttpMethod.PATCH, "/api/v1/catalogo/obras/" + obra.id() + "/capa")
-                                .file(arquivoMalicioso).header("Authorization", "Bearer " + token))
-                                .andExpect(status().isUnprocessableEntity())
-                                .andExpect(jsonPath("$.status").value(422));
+                                .file(arquivoPngReal).header("Authorization", "Bearer " + tokenUploader))
+                                .andExpect(status().isUnprocessableEntity());
+
+                mockMvc.perform(multipart(HttpMethod.PUT, "/api/v1/catalogo/obras/" + obra.id() + "/capa")
+                                .file(arquivoPngReal).header("Authorization", "Bearer " + tokenUploader))
+                                .andExpect(status().isForbidden());
+
+                // 4. Moderador consegue substituir a capa via PUT -> 200 OK
+                mockMvc.perform(multipart(HttpMethod.PUT, "/api/v1/catalogo/obras/" + obra.id() + "/capa")
+                                .file(arquivoPngReal).header("Authorization", "Bearer " + tokenModerador))
+                                .andExpect(status().isOk());
         }
 
 }
