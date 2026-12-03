@@ -90,3 +90,10 @@ export function formatarStatusObra(status: ObraResumo["status"]): string {
     };
     return mapa[status] ?? status;
 }
+export async function listarGenerosPublicos(): Promise<GeneroResumo[]> {
+
+    return requisitarApiServidor<GeneroResumo[]>(
+        "/api/v1/catalogo/obras/generos"
+    )
+
+}

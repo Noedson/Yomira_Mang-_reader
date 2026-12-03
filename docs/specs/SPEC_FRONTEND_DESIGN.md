@@ -17,7 +17,7 @@
 - `/uploader` (Nested Layout `layout.tsx` + `MenuLateralUploader.tsx` + `acoesUploader.ts`):
   - `/uploader`: Cadastrar nova obra + capa inicial.
   - `/uploader/capitulos`: Upload múltiplo de páginas com ordenação numérica natural e reordenação `↑`/`↓`/`✕`.
-  - `/uploader/capas`: `UPLOADER` envia apenas capas faltantes (`PATCH`); `MODERADOR`/`ADMINISTRADOR` substitui qualquer capa (`PUT`).
+  - `/uploader/obras` (`FormularioAlterarObra.tsx`): Unifica gestão de obras e capas! Para `MODERADOR`/`ADMINISTRADOR` aparece sempre como **`✦ Gerenciar obras`** (editando metadados + gêneros + capa `PUT` com preview *Capa atual vs. Nova capa* + resumo ao vivo). Para `UPLOADER` comum, só aparece no menu (como **`✦ Corrigir capa`**) quando existe obra com `urlCapa === null` (`PATCH`).
   - `/uploader/paginas` (`PainelRevisao.tsx`): Exclusivo `MODERADOR` (motivo obrigatório) e `ADMINISTRADOR`; leitura de inspeção (vertical/grade) via Proxy BFF com substituição individual (`PATCH`) ou integral (`PUT`) e cache-busting `?v=`.
 
 ## 3. Próximas Telas Planejadas

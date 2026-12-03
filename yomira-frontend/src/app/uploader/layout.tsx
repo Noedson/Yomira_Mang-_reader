@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { obterUsuarioLogado } from "@/infraestrutura/autenticacao/sessao";
+import { listarObrasPublicas } from "@/infraestrutura/catalogo/catalogoApi";
 import { MenuLateralUploader } from "./MenuLateralUploader";
 
 async function MolduraAutenticadaUploader({
@@ -17,6 +18,19 @@ async function MolduraAutenticadaUploader({
         redirect("/");
     }
 
+    const ehModeracaoOuAcima =
+        usuario.papel === "MODERADOR" || usuario.papel === "ADMINISTRADOR";
+
+    let mostrarGerenciarObras = ehModeracaoOuAcima;
+    if (!ehModeracaoOuAcima) {
+        const pagina = await listarObrasPublicas({ page: 0, size: 50 }).catch(
+            () => null,
+        );
+        mostrarGerenciarObras = Boolean(
+            pagina?.content.some((obra) => !obra.urlCapa),
+        );
+    }
+
     return (
         <main className="mx-auto grid max-w-7xl gap-8 px-6 py-10 lg:grid-cols-12">
             <aside className="rounded-2xl border border-borda-sutil bg-superficie p-5 lg:col-span-3 lg:self-start">
@@ -28,10 +42,8 @@ async function MolduraAutenticadaUploader({
                 </p>
 
                 <MenuLateralUploader
-                    ehModeracaoOuAcima={
-                        usuario.papel === "MODERADOR" ||
-                        usuario.papel === "ADMINISTRADOR"
-                    }
+                    ehModeracaoOuAcima={ehModeracaoOuAcima}
+                    mostrarGerenciarObras={mostrarGerenciarObras}
                 />
             </aside>
 

@@ -3,20 +3,27 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-
 interface PropriedadesMenuLateral {
     ehModeracaoOuAcima: boolean;
+    mostrarGerenciarObras: boolean;
 }
 
 export function MenuLateralUploader({
     ehModeracaoOuAcima,
+    mostrarGerenciarObras,
 }: PropriedadesMenuLateral) {
     const caminhoAtual = usePathname();
+
+    const rotuloObras = ehModeracaoOuAcima
+        ? "✦ Gerenciar obras"
+        : "✦ Corrigir capa";
 
     const itensMenu = [
         { href: "/uploader", rotulo: "+ Cadastrar obra" },
         { href: "/uploader/capitulos", rotulo: "+ Publicar capítulo" },
-        { href: "/uploader/capas", rotulo: "✦ Gerenciar capas" },
+        ...(mostrarGerenciarObras
+            ? [{ href: "/uploader/obras", rotulo: rotuloObras }]
+            : []),
         ...(ehModeracaoOuAcima
             ? [{ href: "/uploader/paginas", rotulo: "✦ Revisar páginas" }]
             : []),
@@ -44,7 +51,7 @@ export function MenuLateralUploader({
 
             <Link
                 href="/"
-                className="mt-2 border-t border-borda-sutil pt-3 px-3.5 py-2 text-texto-secundario transition hover:text-texto-principal"
+                className="mt-2 border-t border-borda-sutil px-3.5 py-2 pt-3 text-texto-secundario transition hover:text-texto-principal"
             >
                 ← Voltar ao Yomira
             </Link>

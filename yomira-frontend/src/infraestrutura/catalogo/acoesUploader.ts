@@ -179,76 +179,7 @@ export async function acaoPublicarCapitulosComPagina(
 
 }
 
-export interface EstadoAtualizacaoCapa {
-    erro?: string;
-    sucesso?: string;
-    novaUrlCapa?: string;
-}
 
-export async function acaoAtualizarCapaObraExistente(
-    _estadoAnterio: EstadoAtualizacaoCapa,
-    formData: FormData,
-): Promise<EstadoAtualizacaoCapa> {
-
-    const [tokenJwt, usuario] = await Promise.all([
-        obterTokenSessao(),
-        obterUsuarioLogado(),
-    ]);
-
-    if (!tokenJwt || !usuario) {
-        return { erro: "Sua sessão expirou. Fala login novamnte" };
-    }
-
-    const obraId = String(formData.get("obraId") ?? "").trim();
-    const arquivoCapa = formData.get("capa");
-
-    if (!obraId) {
-        return { erro: "Selecione a obra que receberá a capa." }
-    }
-
-    if (!(arquivoCapa instanceof File) || arquivoCapa.size === 0) {
-        return { erro: "Selecione um arquivo de Imagem (PNG, JPEG, WebP)." };
-    }
-
-    const ehModeracao = usuario.papel === "MODERADOR" || usuario.papel === "ADMINISTRADOR";
-
-    // A Moderacao usa PUT; Uploader usa Patch
-
-    const methodHttp = ehModeracao ? "PUT" : "PATCH";
-
-    try {
-        const formCapa = new FormData();
-        formCapa.append("arquivo", arquivoCapa);
-
-        const obraAtualizada = await requisitarApiServidor<ObraResumo>(
-            `/api/v1/catalogo/obras/${encodeURIComponent(obraId)}/capa`,
-            {
-                method: methodHttp,
-                tokenJwt,
-                body: formCapa,
-            },
-        );
-        revalidatePath("/")
-        revalidatePath("/uploader/capas");
-
-        return {
-            sucesso: `Capa d obra"${obraAtualizada.titulo}" atualizada`,
-            novaUrlCapa: obraAtualizada.urlCapa ?? undefined,
-        }
-    } catch (erro) {
-        if (erro instanceof ErroApiYomira) {
-            return {
-                erro:
-                    erro.problema.detail ??
-                    `Não foi possivel atualizar a capa desta obra: ${erro.problema.detail}`
-            };
-        }
-        return { erro: "Erro inesperado" }
-    }
-
-
-
-}
 
 export async function acaoListarCapitulosModeracao(
     obraId: string,
@@ -395,5 +326,131 @@ export async function acaoSubstituirLotePaginasModeracao(
             return { erro: erro.message };
         }
         return { erro: "Erro inesperado ao substituir as páginas do capítulo." };
+    }
+}
+
+export interface EstadoAlteracaoObra {
+    erro?: string;
+    sucesso?: string;
+}
+
+export async function acaoAlterarObra(
+    _estadoAnterior: EstadoAlteracaoObra,
+    formData: FormData,
+): Promise<EstadoAlteracaoObra> {
+    const [tokenJwt, usuario] = await Promise.all([
+        obterTokenSessao(),
+        obterUsuarioLogado(),
+    ]);
+
+    if (!tokenJwt || !usuario) {
+        return { erro: "Sua sessão expirou. Faça login novamente." };
+    }
+
+    const obraId = String(formData.get("obraId") ?? "").trim();
+    const arquivoCapa = formData.get("capa");
+    const temNovaCapa = arquivoCapa instanceof File && arquivoCapa.size > 0;
+    const ehModeracaoOuAcima =
+        usuario.papel === "MODERADOR" || usuario.papel === "ADMINISTRADOR";
+
+    if (!obraId) {
+        return { erro: "Selecione uma obra válida." };
+    }
+
+    try {
+        // Caso 1: UPLOADER comum -> só pode definir capa faltante (PATCH)
+        if (!ehModeracaoOuAcima) {
+            if (!temNovaCapa) {
+                return {
+                    erro: "Selecione um arquivo de capa (PNG, JPEG ou WebP).",
+                };
+            }
+            const formCapa = new FormData();
+            formCapa.append("arquivo", arquivoCapa);
+
+            const obraComCapa = await requisitarApiServidor<ObraResumo>(
+                `/api/v1/catalogo/obras/${encodeURIComponent(obraId)}/capa`,
+                { method: "PATCH", tokenJwt, body: formCapa },
+            );
+
+            revalidatePath("/");
+            revalidatePath(`/obras/${obraId}`);
+            revalidatePath("/uploader", "layout");
+            return {
+                sucesso: `Capa da obra "${obraComCapa.titulo}" definida com sucesso!`,
+            };
+        }
+
+        // Caso 2: MODERADOR / ADMINISTRADOR -> atualiza metadados + gêneros + capa opcional (PUT)
+        const titulo = String(formData.get("titulo") ?? "").trim();
+        const sinopse = String(formData.get("sinopse") ?? "").trim() || null;
+        const autor = String(formData.get("autor") ?? "").trim() || null;
+        const artista = String(formData.get("artista") ?? "").trim() || null;
+        const tipo = String(formData.get("tipo") ?? "MANGA");
+        const status = String(formData.get("status") ?? "EM_LANCAMENTO");
+        const generosIds = formData
+            .getAll("generosIds")
+            .map((id) => String(id).trim())
+            .filter(Boolean);
+
+        if (!titulo) {
+            return { erro: "O título da obra é obrigatório." };
+        }
+
+        const obraAtualizada = await requisitarApiServidor<ObraResumo>(
+            `/api/v1/catalogo/obras/${encodeURIComponent(obraId)}`,
+            {
+                method: "PUT",
+                tokenJwt,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    titulo,
+                    sinopse,
+                    autor,
+                    artista,
+                    tipo,
+                    status,
+                }),
+            },
+        );
+
+        if (generosIds.length > 0) {
+            await requisitarApiServidor<ObraResumo>(
+                `/api/v1/catalogo/obras/${encodeURIComponent(obraId)}/generos`,
+                {
+                    method: "PUT",
+                    tokenJwt,
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(generosIds),
+                },
+            );
+        }
+
+        if (temNovaCapa) {
+            const formCapa = new FormData();
+            formCapa.append("arquivo", arquivoCapa);
+
+            await requisitarApiServidor<ObraResumo>(
+                `/api/v1/catalogo/obras/${encodeURIComponent(obraId)}/capa`,
+                { method: "PUT", tokenJwt, body: formCapa },
+            );
+        }
+
+        revalidatePath("/");
+        revalidatePath(`/obras/${obraId}`);
+        revalidatePath("/uploader", "layout");
+
+        return {
+            sucesso: `Obra "${obraAtualizada.titulo}" atualizada com sucesso!`,
+        };
+    } catch (erro) {
+        if (erro instanceof ErroApiYomira) {
+            return {
+                erro:
+                    erro.problema.detail ??
+                    "Não foi possível salvar as alterações da obra.",
+            };
+        }
+        return { erro: "Erro inesperado ao atualizar a obra." };
     }
 }
