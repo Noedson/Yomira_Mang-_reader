@@ -126,7 +126,9 @@ class AdministracaoControllerTests {
                 mockMvc.perform(get(ROTA_ADMIN + "/auditoria")
                                 .header("Authorization", "Bearer " + admin.token()))
                                 .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.content.length()").value(3));
+                                .andExpect(jsonPath("$.content[0].acao").value("SUSPENSAO_USUARIO"))
+                                .andExpect(jsonPath("$.content[1].acao").value("REATIVACAO_USUARIO"))
+                                .andExpect(jsonPath("$.content[2].acao").value("SUSPENSAO_USUARIO"));
         }
 
         @Test
