@@ -21,6 +21,8 @@ interface ObraRepositorio extends JpaRepository<Obra, UUID> {
 
     boolean existsBySlugIgnoreCase(String slug);
 
+    boolean existsByIdAndAtivaTrue(UUID id);
+
     Optional<Obra> findByTituloIgnoreCase(String titulo);
 
     Page<Obra> findByTituloContainingIgnoreCase(String titulo, Pageable pageable);
@@ -31,5 +33,14 @@ interface ObraRepositorio extends JpaRepository<Obra, UUID> {
     Optional<Obra> findBySlugIgnoreCase(String slug);
 
     Page<Obra> findByGenerosSlugIgnoreCase(String generoSlug, Pageable pageable);
+
+    Page<Obra> findByAtivaTrue(Pageable pageable);
+
+    Page<Obra> findByAtivaTrueAndTituloContainingIgnoreCase(String titulo, Pageable pageable);
+
+    Page<Obra> findByAtivaTrueAndGenerosSlugIgnoreCase(String generoSlug, Pageable pageable);
+
+    Page<Obra> findByAtivaTrueAndTituloContainingIgnoreCaseAndGenerosSlugIgnoreCase(String titulo, String generoSlug,
+            Pageable pageable);
 
 }

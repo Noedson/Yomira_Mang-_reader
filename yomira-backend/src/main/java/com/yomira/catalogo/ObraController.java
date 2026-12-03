@@ -5,6 +5,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
+import com.yomira.identidade.PapelUsuario;
+import com.yomira.identidade.Usuario;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -18,8 +23,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
-
-import io.micrometer.core.ipc.http.HttpSender.Response;
 
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -59,24 +62,46 @@ public class ObraController {
 
     @GetMapping
     public ResponseEntity<Page<DadoObraResposta>> listar(
+            @AuthenticationPrincipal Usuario usuarioLogado,
             @RequestParam(required = false) String titulo,
             @RequestParam(required = false) String genero,
             @PageableDefault(size = 12, sort = "titulo") Pageable paginacao) {
-        Page<DadoObraResposta> pagina = obraServico.listar(titulo, genero, paginacao);
+        Page<DadoObraResposta> pagina = obraServico.listar(titulo, genero, paginacao,
+                podeVerDesativadas(usuarioLogado));
         return ResponseEntity.ok(pagina);
     }
 
     @GetMapping("/{slug}")
     public ResponseEntity<DadoObraResposta> buscarPorSlug(
+            @AuthenticationPrincipal Usuario usuarioLogado,
             @PathVariable String slug) {
-        DadoObraResposta resposta = obraServico.buscarPorSlug(slug);
+        DadoObraResposta resposta = obraServico.buscarPorSlug(slug, podeVerDesativadas(usuarioLogado));
         return ResponseEntity.ok(resposta);
     }
 
     @GetMapping("/id/{id}")
     public ResponseEntity<DadoObraResposta> buscarPorId(
+            @AuthenticationPrincipal Usuario usuarioLogado,
             @PathVariable UUID id) {
-        return ResponseEntity.ok(obraServico.buscarPorId(id));
+        return ResponseEntity.ok(obraServico.buscarPorId(id, podeVerDesativadas(usuarioLogado)));
+    }
+
+    @PatchMapping("/{id}/desativar")
+    public ResponseEntity<DadoObraResposta> desativar(
+            @AuthenticationPrincipal Usuario usuarioLogado,
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false) DadosMotivoObra dados) {
+        String motivo = dados != null ? dados.motivo() : null;
+        return ResponseEntity.ok(obraServico.desativar(usuarioLogado, id, motivo));
+    }
+
+    @PatchMapping("/{id}/reativar")
+    public ResponseEntity<DadoObraResposta> reativar(
+            @AuthenticationPrincipal Usuario usuarioLogado,
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false) DadosMotivoObra dados) {
+        String motivo = dados != null ? dados.motivo() : null;
+        return ResponseEntity.ok(obraServico.reativar(usuarioLogado, id, motivo));
     }
 
     @PostMapping("/generos")
@@ -115,6 +140,11 @@ public class ObraController {
             @PathVariable UUID id,
             @RequestParam("arquivo") MultipartFile arquivo) {
         return ResponseEntity.ok(obraServico.substituirCapaModeracao(id, arquivo));
+    }
+
+    private boolean podeVerDesativadas(Usuario usuario) {
+        return usuario != null
+                && (usuario.getPapel() == PapelUsuario.MODERADOR || usuario.getPapel() == PapelUsuario.ADMINISTRADOR);
     }
 
 }

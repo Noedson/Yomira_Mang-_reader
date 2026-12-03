@@ -4,15 +4,15 @@
 > **Nota de Eficiência de Tokens:** As regras de governança e segurança já estão em `AGENTS.md`. Especificações detalhadas vivem sob demanda em `docs/specs/` — **só leia quando a tarefa exigir**.
 
 ## 1. Infraestrutura Ativa (`docker-compose.yml` + `.env`)
-- **PostgreSQL 16 (`yomira-bancoDeDados-postgresql`):** Flyway `V1`–`V12` (`ddl-auto=validate`, `open-in-view=false`, HikariCP `30`).
+- **PostgreSQL 16 (`yomira-bancoDeDados-postgresql`):** Flyway `V1`–`V13` (`ddl-auto=validate`, `open-in-view=false`, HikariCP `30`).
 - **Redis 7 (`yomira-redis`):** Cache Spring (`@EnableCaching` em `ObraServico`, TTL `60s`) + Rate Limiting na borda (`FiltroRatingLimiting`, *fail-open*, `120 req/min`).
 - **MinIO S3 (`yomira-minio` — `http://localhost:9000` / Console `9001`):** Bucket `yomira-capas` público apenas para leitura (`PutBucketPolicy` `s3:GetObject` automático na subida); bucket `yomira-capitulos` estritamente **`PRIVATE`** (URLs pré-assinadas de `5 min`). Produção planejada para **Cloudflare R2**.
 - **Runtime:** Java 21 LTS (`spring.threads.virtual.enabled=true`) + Spring Boot `4.1.3` (`yomira-backend/`) e Next.js `16.4.6` BFF (`yomira-frontend/`).
 
-## 2. Mapa dos 9 Módulos Implementados (`yomira-backend/` — `V1` a `V12`)
-1. **`compartilhado`:** `EntidadeBase` (`UUID`, `Instant`, `@Version`), `TratadorGlobalDeExcecoes` (RFC 9457: `400`, `401`, `404`, `409`, `413`, `422`, `500`), `ConfiguracaoDeSeguranca`, `FiltroRatingLimiting`, `ConfiguracaoCache`, `armazenamento` (`ArmazenamentoObjeto`).
+## 2. Mapa dos 9 Módulos Implementados (`yomira-backend/` — `V1` a `V13`)
+1. **`compartilhado`:** `EntidadeBase` (`UUID`, `Instant`, `@Version`), `EventoAuditoriaModeracao` (desacoplamento DAG), `TratadorGlobalDeExcecoes` (RFC 9457: `400`, `401`, `404`, `409`, `413`, `422`, `500`), `ConfiguracaoDeSeguranca`, `FiltroRatingLimiting`, `ConfiguracaoCache`, `armazenamento` (`ArmazenamentoObjeto`).
 2. **`identidade` (`V2`):** `POST /api/v1/identidade/usuario` (sempre `LEITOR`, BCrypt 12), `POST /login` (JWT `HMAC-SHA256`, anti-timing), `GET /meuPerfil` (`@AuthenticationPrincipal`).
-3. **`catalogo` (`V3`, `V4`):** `/api/v1/catalogo/obras` (`GET`, `GET /{slug}`, `GET /id/{id}`, `POST`, `PUT /{id}` `MODERADOR+`, `GET/POST /generos`, `PUT /{id}/generos`). Capas: `PATCH /{id}/capa` (`UPLOADER+` só quando sem capa) e `PUT /{id}/capa` (`MODERADOR+` substitui). Teto `page <= 20` e busca `>= 3` chars.
+3. **`catalogo` (`V3`, `V4`, `V13`):** `/api/v1/catalogo/obras` (`GET`, `GET /{slug}`, `GET /id/{id}`, `POST`, `PUT /{id}` `MODERADOR+`, `PATCH /{id}/desativar` & `/reativar` auditados `MODERADOR+`, `GET/POST /generos`, `PUT /{id}/generos`). Capas: `PATCH /{id}/capa` (`UPLOADER+` só quando sem capa) e `PUT /{id}/capa` (`MODERADOR+` substitui). Teto `page <= 20`, busca `>= 3` chars e obras desativadas ocultas (`404`) para não-moderadores.
 4. **`capitulo` (`V5`, `V12`):** `/api/v1/capitulos` (`POST /obras/{obraId}`, `PUT /{id}/paginas` com trava *Anti-Nuke*, `GET /obras/{obraId}` resumido sem N+1, `GET /{id}` com URLs assinadas). Moderação (`MODERADOR` c/ motivo obrigatório, `ADMINISTRADOR` opcional): `PATCH /{id}/paginas/{ordem}` e `PUT /{id}/paginas/moderacao` (auditados em `logs_auditoria_admin`).
 5. **`leitura` (`V6`):** `/api/v1/leitura/progresso` (`PUT` *Upsert*, `GET /historico`, `GET /obras/{obraId}`).
 6. **`biblioteca` (`V7`):** `/api/v1/bibliotecas` (`PUT /obras/{obraId}`, `GET` c/ `status` e `apenasFavorito`, `DELETE /obras/{obraId}`).

@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.yomira.identidade.PapelUsuario;
 import com.yomira.identidade.Usuario;
 
 import jakarta.validation.Valid;
@@ -59,14 +60,16 @@ public class CapituloController {
 
     @GetMapping("/obras/{obraId}")
     public ResponseEntity<List<DadosCapituloResumoResposta>> listarPorObra(
+            @AuthenticationPrincipal Usuario usuarioLogado,
             @PathVariable UUID obraId) {
-        return ResponseEntity.ok(capituloServico.listarPorObra(obraId));
+        return ResponseEntity.ok(capituloServico.listarPorObra(obraId, podeVerDesativadas(usuarioLogado)));
     }
 
     @GetMapping("/{capituloId}")
     public ResponseEntity<DadosCapituloResposta> buscarPorId(
+            @AuthenticationPrincipal Usuario usuarioLogado,
             @PathVariable UUID capituloId) {
-        return ResponseEntity.ok(capituloServico.buscarPorId(capituloId));
+        return ResponseEntity.ok(capituloServico.buscarPorId(capituloId, podeVerDesativadas(usuarioLogado)));
     }
 
     @PatchMapping(value = "/{capituloId}/paginas/{ordem}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -94,6 +97,11 @@ public class CapituloController {
                 arquivos,
                 motivo);
         return ResponseEntity.ok(resposta);
+    }
+
+    private boolean podeVerDesativadas(Usuario usuario) {
+        return usuario != null
+                && (usuario.getPapel() == PapelUsuario.MODERADOR || usuario.getPapel() == PapelUsuario.ADMINISTRADOR);
     }
 
 }

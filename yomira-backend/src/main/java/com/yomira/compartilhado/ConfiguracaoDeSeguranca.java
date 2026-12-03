@@ -59,6 +59,10 @@ public class ConfiguracaoDeSeguranca {
                                                                 .requestMatchers(HttpMethod.PATCH,
                                                                                 "/api/v1/catalogo/obras/*/capa")
                                                                 .hasAnyRole("UPLOADER", "MODERADOR", "ADMINISTRADOR")
+                                                                .requestMatchers(HttpMethod.PATCH,
+                                                                                "/api/v1/catalogo/obras/*/desativar",
+                                                                                "/api/v1/catalogo/obras/*/reativar")
+                                                                .hasAnyRole("MODERADOR", "ADMINISTRADOR")
                                                                 .requestMatchers(HttpMethod.PUT,
                                                                                 "/api/v1/catalogo/obras/*/capa")
                                                                 .hasAnyRole("MODERADOR", "ADMINISTRADOR")
@@ -74,7 +78,8 @@ public class ConfiguracaoDeSeguranca {
                                                                 .requestMatchers(HttpMethod.PUT,
                                                                                 "/api/v1/catalogo/obras/**")
                                                                 .hasAnyRole("MODERADOR", "ADMINISTRADOR")
-                                                                // Regras RBAC do Módulo de Capítulos (rotas exclusivas da Moderação primeiro!)
+                                                                // Regras RBAC do Módulo de Capítulos (rotas exclusivas
+                                                                // da Moderação primeiro!)
                                                                 .requestMatchers(HttpMethod.PATCH,
                                                                                 "/api/v1/capitulos/*/paginas/*")
                                                                 .hasAnyRole("MODERADOR", "ADMINISTRADOR")

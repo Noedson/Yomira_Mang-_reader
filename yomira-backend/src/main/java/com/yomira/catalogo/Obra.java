@@ -46,6 +46,9 @@ public class Obra extends EntidadeBase {
     @Column(name = "url_capa", length = 500)
     private String urlCapa;
 
+    @Column(name = "ativa", nullable = false)
+    private boolean ativa = true;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "obras_generos", joinColumns = @JoinColumn(name = "obra_id"), inverseJoinColumns = @JoinColumn(name = "genero_id"))
     private Set<Genero> generos = new HashSet<>();
@@ -97,6 +100,14 @@ public class Obra extends EntidadeBase {
 
     }
 
+    public void desativar() {
+        this.ativa = false;
+    }
+
+    public void reativar() {
+        this.ativa = true;
+    }
+
     public void definirGeneros(Set<Genero> novosGeneros) {
         this.generos.clear();
         if (novosGeneros != null) {
@@ -142,6 +153,10 @@ public class Obra extends EntidadeBase {
 
     public Set<Genero> getGeneros() {
         return Collections.unmodifiableSet(generos);
+    }
+
+    public boolean isAtiva() {
+        return ativa;
     }
 
 }

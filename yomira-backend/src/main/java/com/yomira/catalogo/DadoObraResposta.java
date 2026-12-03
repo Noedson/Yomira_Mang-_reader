@@ -16,6 +16,7 @@ public record DadoObraResposta(
                 TipoObra tipo,
                 StatusObra status,
                 String urlCapa, // Não faz sentido ter uma url,
+                boolean ativa,
                 List<DadosGeneroResposta> generos,
                 Instant criadoEm,
                 Instant atualizadoEm
@@ -36,6 +37,7 @@ public record DadoObraResposta(
                                 obra.getTipo(),
                                 obra.getStatus(),
                                 obra.getUrlCapa(), // Não faz sentido ter url
+                                obra.isAtiva(),
                                 generoOrdenados,
                                 obra.getCriadoEm(),
                                 obra.getAtualizadoEm());

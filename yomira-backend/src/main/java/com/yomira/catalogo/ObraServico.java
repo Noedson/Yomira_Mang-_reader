@@ -1,10 +1,15 @@
 package com.yomira.catalogo;
 
+import com.yomira.compartilhado.EventoAuditoriaModeracao;
+import com.yomira.identidade.PapelUsuario;
+import com.yomira.identidade.Usuario;
+
 import com.yomira.compartilhado.tratamentoDeExcecao.RecursoNaoEncontradoExcecao;
 import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
 
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -27,12 +32,14 @@ public class ObraServico {
     private final ObraRepositorio obraRepositorio;
     private final GeneroRepositorio generoRepositorio;
     private final ArmazenamentoCapaServico armazenamentoCapaServico;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ObraServico(ObraRepositorio obraRepositorio, GeneroRepositorio generoRepositorio,
-            ArmazenamentoCapaServico armazenamentoCapaServico) {
+            ArmazenamentoCapaServico armazenamentoCapaServico, ApplicationEventPublisher eventPublisher) {
         this.obraRepositorio = obraRepositorio;
         this.generoRepositorio = generoRepositorio;
         this.armazenamentoCapaServico = armazenamentoCapaServico;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -85,7 +92,8 @@ public class ObraServico {
     }
 
     @Transactional(readOnly = true)
-    public Page<DadoObraResposta> listar(String termoBusca, String generoSlug, Pageable paginacao) {
+    public Page<DadoObraResposta> listar(String termoBusca, String generoSlug, Pageable paginacao,
+            boolean incluirDesativadas) {
 
         boolean temBusca = termoBusca != null && !termoBusca.isBlank();
         boolean temGenero = generoSlug != null && !generoSlug.isBlank();
@@ -100,35 +108,59 @@ public class ObraServico {
 
         }
 
+        if (incluirDesativadas) {
+            if (temBusca && temGenero) {
+                return obraRepositorio.findByTituloContainingIgnoreCaseAndGenerosSlugIgnoreCase(
+                        termoBusca.trim(), generoSlug.trim(), paginacao).map(DadoObraResposta::resposta);
+            }
+
+            if (temBusca) {
+                return obraRepositorio.findByTituloContainingIgnoreCase(termoBusca.trim(), paginacao)
+                        .map(DadoObraResposta::resposta);
+            }
+
+            if (temGenero) {
+                return obraRepositorio.findByGenerosSlugIgnoreCase(generoSlug.trim(), paginacao)
+                        .map(DadoObraResposta::resposta);
+            }
+
+            return obraRepositorio.findAll(paginacao).map(DadoObraResposta::resposta);
+        }
+
         if (temBusca && temGenero) {
-            return obraRepositorio.findByTituloContainingIgnoreCaseAndGenerosSlugIgnoreCase(termoBusca.trim(),
-                    generoSlug.trim(), paginacao).map(DadoObraResposta::resposta);
+            return obraRepositorio
+                    .findByAtivaTrueAndTituloContainingIgnoreCaseAndGenerosSlugIgnoreCase(termoBusca.trim(),
+                            generoSlug.trim(), paginacao)
+                    .map(DadoObraResposta::resposta);
 
         }
 
         if (temBusca) {
 
-            return obraRepositorio.findByTituloContainingIgnoreCase(termoBusca.trim(), paginacao)
+            return obraRepositorio.findByAtivaTrueAndTituloContainingIgnoreCase(termoBusca.trim(), paginacao)
                     .map(DadoObraResposta::resposta);
 
         }
 
         if (temGenero) {
 
-            return obraRepositorio.findByGenerosSlugIgnoreCase(generoSlug.trim(), paginacao)
+            return obraRepositorio.findByAtivaTrueAndGenerosSlugIgnoreCase(generoSlug.trim(), paginacao)
                     .map(DadoObraResposta::resposta);
 
         }
 
-        return obraRepositorio.findAll(paginacao).map(DadoObraResposta::resposta);
-
+        return obraRepositorio.findByAtivaTrue(paginacao).map(DadoObraResposta::resposta);
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "obras-por-slug", key = "#slug.trim().toLowerCase()")
-    public DadoObraResposta buscarPorSlug(String slug) {
+    @Cacheable(value = "obras-por-slug", key = "#slug.trim().toLowerCase() + ':' + #incluirDesativadas")
+    public DadoObraResposta buscarPorSlug(String slug, boolean incluirDesativadas) {
         Obra obra = obraRepositorio.findBySlugIgnoreCase(slug.trim())
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo."));
+
+        if (!obra.isAtiva() && !incluirDesativadas) {
+            throw new RecursoNaoEncontradoExcecao("Obra não encontrada no catalogo");
+        }
 
         return DadoObraResposta.resposta(obra);
     }
@@ -206,10 +238,26 @@ public class ObraServico {
     }
 
     @Transactional(readOnly = true)
-    public DadoObraResposta buscarPorId(UUID obraId) {
+    public boolean existeObraVisivelPorId(UUID id, boolean incluirDesativadas) {
+        if (incluirDesativadas) {
+            return obraRepositorio.existsById(id);
+        }
+        return obraRepositorio.existsByIdAndAtivaTrue(id);
+    }
+
+    @Transactional(readOnly = true)
+    public DadoObraResposta buscarPorId(UUID obraId, boolean incluirDesativadas) {
         Obra obra = obraRepositorio.findById(obraId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo."));
+        if (!obra.isAtiva() && !incluirDesativadas) {
+            throw new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo.");
+        }
         return DadoObraResposta.resposta(obra);
+    }
+
+    @Transactional(readOnly = true)
+    public DadoObraResposta buscarPorId(UUID obraId) {
+        return buscarPorId(obraId, true);
     }
 
     @Transactional(readOnly = true)
@@ -246,4 +294,49 @@ public class ObraServico {
         }
         return texto.trim();
     }
+
+    @Transactional
+    @CacheEvict(value = "obras-por-slug", allEntries = true)
+    public DadoObraResposta desativar(Usuario responsavel, UUID obraId, String motivo) {
+        Obra obra = obraRepositorio.findById(obraId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo"));
+
+        if (!obra.isAtiva()) {
+            throw new RegraDeNegocioExcecao("Esta obra já está desativada");
+        }
+
+        eventPublisher.publishEvent(new EventoAuditoriaModeracao(
+                responsavel.getId(),
+                responsavel.getPapel().name(),
+                responsavel.getPapel() == PapelUsuario.MODERADOR,
+                "DESATIVACAO_OBRA",
+                "Desativação da obra \"" + obra.getTitulo() + "\" (ID " + obra.getId() + ")",
+                motivo));
+
+        obra.desativar();
+        return DadoObraResposta.resposta(obra);
+    }
+
+    @Transactional
+    @CacheEvict(value = "obras-por-slug", allEntries = true)
+    public DadoObraResposta reativar(Usuario responsavel, UUID obraId, String motivo) {
+        Obra obra = obraRepositorio.findById(obraId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo"));
+
+        if (obra.isAtiva()) {
+            throw new RegraDeNegocioExcecao("Esta obra já está ativa");
+        }
+
+        eventPublisher.publishEvent(new EventoAuditoriaModeracao(
+                responsavel.getId(),
+                responsavel.getPapel().name(),
+                responsavel.getPapel() == PapelUsuario.MODERADOR,
+                "REATIVACAO_OBRA",
+                "Reativação da obra \"" + obra.getTitulo() + "\" (ID " + obra.getId() + ")",
+                motivo));
+
+        obra.reativar();
+        return DadoObraResposta.resposta(obra);
+    }
+
 }

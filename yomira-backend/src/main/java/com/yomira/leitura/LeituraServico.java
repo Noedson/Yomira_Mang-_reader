@@ -25,7 +25,7 @@ public class LeituraServico {
 
     @Transactional
     public DadosProgressoResposta registrarProgresso(UUID usuarioId, DadosRegistroProgresso dados) {
-        DadosCapituloResposta capitulo = capituloServico.buscarPorId(dados.capituloId());
+        DadosCapituloResposta capitulo = capituloServico.buscarPorId(dados.capituloId(), false);
         int totalPaginas = capitulo.paginas().size();
 
         if (totalPaginas == 0) {

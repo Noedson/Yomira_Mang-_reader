@@ -177,8 +177,8 @@ public class CapituloServico {
     }
 
     @Transactional(readOnly = true)
-    public List<DadosCapituloResumoResposta> listarPorObra(UUID obraId) {
-        if (!obraServico.existeObraPorId(obraId)) {
+    public List<DadosCapituloResumoResposta> listarPorObra(UUID obraId, boolean incluirDesativadas) {
+        if (!obraServico.existeObraVisivelPorId(obraId, incluirDesativadas)) {
             throw new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo");
         }
 
@@ -190,9 +190,13 @@ public class CapituloServico {
     }
 
     @Transactional(readOnly = true)
-    public DadosCapituloResposta buscarPorId(UUID capituloId) {
+    public DadosCapituloResposta buscarPorId(UUID capituloId, boolean incluirDesativadas) {
         Capitulo capitulo = capituloRepositorio.findById(capituloId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capitulo não Encontrado"));
+
+        if (!obraServico.existeObraVisivelPorId(capitulo.getObraId(), incluirDesativadas)) {
+            throw new RecursoNaoEncontradoExcecao("Capitulo não Encontrado");
+        }
 
         return DadosCapituloResposta.respostaComUrlAssinada(capitulo, armazenamentoObjeto::gerarUrlAssinadaPagina);
     }

@@ -6,11 +6,13 @@ import java.util.UUID;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.yomira.compartilhado.EventoAuditoriaModeracao;
 import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
 import com.yomira.identidade.DadosUsuarioAdminResposta;
 import com.yomira.identidade.PapelUsuario;
@@ -229,6 +231,18 @@ public class AdministracaoServico {
 
         String detalhes = descricaoBase + " por " + responsavel.getPapel() + formatarMotivo(motivo);
         registrarAuditoria(responsavel.getId(), null, acao, detalhes);
+    }
+
+    @EventListener
+    public void aoReceberAuditoriaModeracao(EventoAuditoriaModeracao evento) {
+        if (evento.motivoObrigatorio() && (evento.motivo() == null || evento.motivo().isBlank())) {
+            throw new RegraDeNegocioExcecao("O motivo é obrigatório para ações executadas pela Moderação.");
+        }
+
+        TipoAcaoAuditoria acao = TipoAcaoAuditoria.valueOf(evento.acao());
+        String detalhes = evento.descricaoBase() + " por " + evento.papelResponsavel()
+                + formatarMotivo(evento.motivo());
+        registrarAuditoria(evento.responsavelId(), null, acao, detalhes);
     }
 
     // --- Regras Auxiliares de Governança e Segurança ---
