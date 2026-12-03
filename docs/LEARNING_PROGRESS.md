@@ -8,11 +8,12 @@
 - **Backend (`yomira-backend/`):** Migrações `V1`–`V12` ativas; **9 módulos base + MinIO S3 + Redis (Cache & Rate Limit) + Substituição Moderada de Páginas** 100% implementados e validados (`.\mvnw.cmd test` verde + Stress Test k6 `1.000 VUs` com `0,00%` erro).
 - **Frontend (`yomira-frontend/`):** Fundação BFF (`HttpOnly`), `/entrar`, Home (`/`), Detalhes por `UUID` (`/obras/[id]`), Leitor Anti-Scraping em `<canvas>` (`/ler/[capituloId]`) e Área de Publicação/Moderação unificada (`/uploader`, `/uploader/capitulos`, `/uploader/obras` — dinâmico entre *Gerenciar obras* e *Corrigir capa* — e `/uploader/paginas`) concluídos (`tsc --noEmit` zerado).
 
-## 🎯 Próximas Frentes Disponíveis (Aguardando Escolha do Noedson)
-1. **Frente Frontend (`docs/specs/SPEC_FRONTEND_DESIGN.md`):**
-   - Catálogo filtrável (`/catalogo` com busca `>= 3` chars, filtro de gênero e paginação), Minha Biblioteca (`/biblioteca`), Comentários na obra (`/obras/[id]`) ou Painéis `/moderacao` e `/administracao`.
-2. **Frente Backend — Fase de Scans (`docs/specs/SPEC_SCANS_V13.md`):**
-   - Criar migração `V13__criar_sistema_scans_e_vinculos.sql` e módulo `com.yomira.scan` (co-liderança `PESSIMISTIC_WRITE`, quórum `2/3`, parcerias `TITULAR` + `PARCEIRA`, custódia do Yomira e teste em 3 atos do `UPLOADER` global).
+## 🎯 Próxima Tarefa Definida pelo Noedson (Em Ordem de Execução)
+1. **Passo 1 — Página do Catálogo (`src/app/catalogo/page.tsx` + atalho na `BarraNavegacao.tsx`):**
+   - Busca textual (`>= 3` chars), filtro de gêneros (`#generos`), paginação segura (`0 <= page <= 20`), botão `✦ Publicação` na navbar para `UPLOADER+` e botão rápido **`✦ Gerenciar obra` (`/uploader/obras?obraId=...`)** nos cards visível para `MODERADOR` e `ADMINISTRADOR`.
+2. **Passo 2 — Exclusão Definitiva e Auditada de Obra (`/uploader/obras` + Backend):**
+   - Exclusiva para **`MODERADOR`** (**motivo obrigatório**) e **`ADMINISTRADOR`** (motivo opcional), gravando trilha forense em `logs_auditoria_admin`, removendo mídias associadas no MinIO e suportando pré-seleção da obra via `?obraId=` vinda do `/catalogo`.
+3. **Demais Frentes Futuras:** Minha Biblioteca (`/biblioteca`), Comentários na obra, Painéis `/moderacao` e `/administracao`, e Fase de Scans (`docs/specs/SPEC_SCANS_V13.md`).
 
 ---
 
