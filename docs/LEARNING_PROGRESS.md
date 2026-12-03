@@ -8,10 +8,10 @@
   1. **Aquecimento Pré-`V12` (`P0.1`) 100% concluído** (`33/33` testes verdes com JWT real, `DadosCapituloResumoResposta` eliminando N+1/exposição de páginas na listagem e filtros combinados corrigidos).
   2. **Object Storage S3/MinIO completo** (`com.yomira.compartilhado.armazenamento`: upload real de capas públicas em `yomira-capas` e páginas privadas em `yomira-capitulos` com URLs pré-assinadas de 5 min).
   3. **Stress Test k6 (`1.000 VUs`, `0,00%` erro) + Tuning Java 21** (Virtual Threads + HikariCP `30`) e **Integração Redis** (Cache em `ObraServico` + `FiltroRatingLimiting` barrando `99,29%` de rajadas abusivas com `429`).
-  4. **Frontend Editorial Cósmico (`yomira-frontend/`)** com sessão BFF `HttpOnly` (`/entrar`), `BarraNavegacao`, Home conectada ao catálogo real, Área do Uploader completa (`/uploader`, `/uploader/capas`, `/uploader/capitulos`), Página de Detalhes da Obra (`/obras/[id]`) e **Leitor Anti-Scraping em `<canvas>` (`/ler/[capituloId]`)** em cascata vertical com Proxy BFF e sincronização automática de progresso.
+  4. **Frontend Editorial Cósmico (`yomira-frontend/`)** com sessão BFF `HttpOnly` (`/entrar`), `BarraNavegacao`, Home conectada ao catálogo real, Área do Uploader & Revisão da Moderação completa (`/uploader`, `/uploader/capas`, `/uploader/capitulos` e **`/uploader/paginas` exclusiva para `MODERADOR`/`ADMINISTRADOR`**), Página de Detalhes da Obra (`/obras/[id]`) e **Leitor Anti-Scraping em `<canvas>` (`/ler/[capituloId]`)** em cascata vertical com Proxy BFF e sincronização automática de progresso.
 - **Próxima Tarefa:**
-  - **Frente Frontend:** Validar o leitor ao vivo no navegador e evoluir experiências de leitura/estante pessoal (`/biblioteca`, comentários na obra, ou modo paginado adicional).
-  - **Frente Backend (`Fase 12`):** Migração `V12__criar_sistema_scans_e_vinculos.sql` e módulo `com.yomira.scan`.
+  - **Frente Frontend:** Evoluir experiências do leitor e governança (`/catalogo` filtrável, `/biblioteca`, comentários na obra, ou painéis dedicados `/moderacao` e `/administracao`).
+  - **Frente Backend (`Fase 12`):** Migração `V13__criar_sistema_scans_e_vinculos.sql` e módulo `com.yomira.scan`.
 
 ---
 
@@ -344,7 +344,7 @@
 - **🔜 Ponto de Retomada na Próxima Sessão:**
   1. Construir a **Página de Detalhes da Obra (`/obras/[slug]`)** (exibindo ficha completa e lista de capítulos publicados) e o **Leitor de Capítulos em `<canvas>` (`/ler/[capituloId]`)** consumindo as URLs Pré-Assinadas do MinIO.
 
-### 📅 Registro da Sessão 2026-12-02 — Refinamento Redis/Cache, Bucket Policy S3 e Telas de Capítulos/Capas
+### 📅 Registro da Sessão 2026-12-02 — Refinamento Redis/Cache, Bucket Policy S3, Leitor `<canvas>` e Substituição Moderada de Páginas (`V12`)
 - **✅ Revisão e Blindagem de Cache, Rate Limit e `.env.example` (`33/33` testes verdes):**
   - Ativado `@EnableCaching` em `ConfiguracaoCache.java` + invalidação `@CacheEvict(value = "generos", allEntries = true)` em `ObraServico.cadastrarGenero`.
   - Ajustados `request.getRequestURI()`, namespace `"yomira:ratelimit:"`, codificação `UTF-8` e *Fail-Open* (`DataAccessException`) em `FiltroRatingLimiting.java`.
@@ -352,6 +352,11 @@
 - **✅ Política Pública Automática de Leitura (`s3:GetObject`) + Segregação de Permissão de Capas (`7/7` testes de Catálogo verdes):**
   - `ArmazenamentoObjeto.java` aplica automaticamente `PutBucketPolicy` de privilégio mínimo (`s3:GetObject` apenas em `yomira-capas/*`, mantendo `yomira-capitulos` `PRIVATE`).
   - Segregação REST Anti-Sabotagem em `ObraController` / `ObraServico` / `ConfiguracaoDeSeguranca`: `PATCH /{id}/capa` (`UPLOADER+`) aceita apenas obras ainda sem capa (`422` se já tiver), enquanto `PUT /{id}/capa` (`MODERADOR` e `ADMINISTRADOR` apenas, `403` para `UPLOADER`) substitui capas existentes.
-- **✅ Telas de Publicação de Capítulos (`/uploader/capitulos`) e Gestão de Capas (`/uploader/capas`) (`pnpm lint` e `tsc --noEmit` 100% limpos):**
-  - `bodySizeLimit: "150mb"` em `next.config.ts` e Server Actions `acaoPublicarCapitulosComPagina` + `acaoAtualizarCapaObraExistente` em `acoesUploader.ts`.
-  - Criados `src/app/uploader/capitulos/` (ordenação numérica natural + reordenação `↑`/`↓`/`✕`) e `src/app/uploader/capas/` (filtrando apenas obras sem capa para `UPLOADER` e liberando substituição completa com preview *antes vs. depois* para `MODERADOR`/`ADMINISTRADOR`).
+- **✅ Layout Compartilhado do Uploader, Detalhes da Obra por `UUID` (`/obras/[id]`) e Leitor Anti-Scraping em `<canvas>` (`/ler/[capituloId]`):**
+  - Criados `src/app/uploader/layout.tsx` + `MenuLateralUploader.tsx` (DRY), `src/app/uploader/capitulos/` e `src/app/uploader/capas/`.
+  - Criada rota `GET /api/v1/catalogo/obras/id/{id}` + `src/app/obras/[id]/page.tsx` usando `UUID` imutável na URL contra enumeração por dicionário.
+  - Implementado o Leitor de Capítulos em `<canvas>` (`src/app/ler/[capituloId]/page.tsx`, `LeitorCapitulo.tsx`, `PaginaCanvas.tsx`), Route Handler Proxy BFF (`/api/leitura/capitulos/[capituloId]/paginas/[ordem]/route.ts`) sem vazar URLs assinadas do MinIO no HTML e sincronização automática de progresso (`leituraApi.ts` / `acoesLeitura.ts`).
+- **✅ Correção Moderada de Páginas Defeituosas (`V12__adicionar_auditoria_substituicao.sql` — Commit `536c03f`):**
+  - Adicionado `SUBSTITUICAO_PAGINAS_CAPITULO` em `TipoAcaoAuditoria` e na `CHECK constraint` `chk_auditoria_acao` (`V12` — *nota: a migração de Scans passará a ser `V13+`*).
+  - Implementados `PATCH /api/v1/capitulos/{capituloId}/paginas/{ordem}` (substituição individual) e `PUT /api/v1/capitulos/{capituloId}/paginas/moderacao` (substituição integral do lote), restritos a `MODERADOR` (motivo obrigatório) e `ADMINISTRADOR`, com remoção do objeto antigo no MinIO (`removerPaginaCapitulo`) e registro forense em `AdministracaoServico.registrarAuditoriaConteudoModerado` + cobertura em `CapituloControllerTests`.
+  - Preparadas as Server Actions de moderação em `acoesUploader.ts` (`acaoListarCapitulosModeracao`, `acaoCarregarOrdensCapituloModeracao`, `acaoSubstituirPaginaIndividualModeracao`, `acaoSubstituirLotePaginasModeracao`), link condicional `/uploader/paginas` em `MenuLateralUploader.tsx` e **Tela de Leitura de Inspeção e Substituição da Moderação (`src/app/uploader/paginas/page.tsx` + `PainelRevisao.tsx`)** com bloqueio estrito de papel (`MODERADOR`/`ADMINISTRADOR`), modos de leitura vertical e grade via Proxy BFF, cache-busting instantâneo (`?v=...`) e motivo contextual obrigatório para `MODERADOR` (`tsc --noEmit` e `pnpm lint` 100% limpos).

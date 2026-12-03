@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { requisitarApiServidor } from "@/infraestrutura/api/clienteServidor";
 import { ErroApiYomira } from "@/infraestrutura/api/problemDetail";
 import { obterTokenSessao, obterUsuarioLogado } from "@/infraestrutura/autenticacao/sessao";
-import type { ObraResumo } from "./catalogoApi";
+
 
 export interface EstadoCadastroObra {
     erro?: string;
