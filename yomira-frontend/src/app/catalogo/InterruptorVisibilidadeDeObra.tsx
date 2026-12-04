@@ -57,31 +57,41 @@ export function InterruptorVisibilidadeObra({
 
     return (
         <div className="absolute top-2.5 left-2.5 z-20">
+
             <button
                 type="button"
                 disabled={pendente}
                 onClick={aoClicarInterruptor}
+                aria-label={
+                    ativa
+                        ? `Obra ativa. Clique para desativar "${tituloObra}"`
+                        : `Obra desativada. Clique para reativar "${tituloObra}"`
+                }
                 title={
                     ativa
-                        ? `Clique para desativar "${tituloObra}"`
-                        : `Clique para reativar "${tituloObra}"`
+                        ? `Ativa — clique para desativar "${tituloObra}"`
+                        : `Desativada — clique para reativar "${tituloObra}"`
                 }
-                className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold shadow-lg backdrop-blur-md transition disabled:opacity-60 ${ativa
-                    ? "border-sucesso/50 bg-fundo/85 text-sucesso hover:bg-sucesso/20"
-                    : "border-perigo/60 bg-perigo/20 text-perigo hover:bg-perigo/30"
+                className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border shadow-lg backdrop-blur-md transition hover:scale-105 disabled:opacity-60 ${pendente ? "animate-pulse" : ""
+                    } ${ativa
+                        ? "border-sucesso/60 bg-fundo/85 text-sucesso hover:border-sucesso hover:bg-sucesso/20"
+                        : "border-perigo/70 bg-fundo/90 text-perigo hover:border-perigo hover:bg-perigo/25"
                     }`}
             >
-                <span
-                    className={`inline-block h-2 w-2 rounded-full ${ativa ? "bg-sucesso" : "bg-perigo"
-                        }`}
-                />
-                <span>
-                    {pendente
-                        ? "Salvando..."
-                        : ativa
-                            ? "Ativa"
-                            : "Desativada"}
-                </span>
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                >
+                    <path d="M12 2v10" />
+                    <path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
+                </svg>
             </button>
 
             {abertoMotivo && (
