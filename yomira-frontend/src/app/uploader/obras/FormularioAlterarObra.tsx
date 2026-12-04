@@ -13,6 +13,7 @@ import type {
 
 interface PropriedadesAlterarObra {
     obras: ObraResumo[];
+    obraInicialId?: string,
     generosCatalogo: GeneroResumo[];
     ehModeracaoOuAcima: boolean;
 }
@@ -21,6 +22,7 @@ const estadoInicial: EstadoAlteracaoObra = {};
 
 export function FormularioAlterarObra({
     obras,
+    obraInicialId,
     generosCatalogo,
     ehModeracaoOuAcima,
 }: PropriedadesAlterarObra) {
@@ -29,7 +31,7 @@ export function FormularioAlterarObra({
         estadoInicial,
     );
 
-    const primeira = obras[0];
+    const primeira = obras.find((o) => o.id === obraInicialId) ?? obras[0];
     const [obraId, setObraId] = useState(primeira?.id ?? "");
     const [titulo, setTitulo] = useState(primeira?.titulo ?? "");
     const [autor, setAutor] = useState(primeira?.autor ?? "");
@@ -108,7 +110,7 @@ export function FormularioAlterarObra({
                     >
                         {obras.map((obra) => (
                             <option key={obra.id} value={obra.id}>
-                                {obra.titulo} — {obra.urlCapa ? "Com capa" : "Sem capa"}
+                                {obra.titulo} — {!obra.ativa ? "Desativada" : obra.urlCapa ? "Com capa" : "Sem capa"}
                             </option>
                         ))}
                     </select>
@@ -230,8 +232,8 @@ export function FormularioAlterarObra({
                                             <label
                                                 key={g.id}
                                                 className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition ${marcado
-                                                        ? "border-marca bg-marca-suave text-texto-principal"
-                                                        : "border-borda bg-fundo text-texto-secundario hover:border-marca/60"
+                                                    ? "border-marca bg-marca-suave text-texto-principal"
+                                                    : "border-borda bg-fundo text-texto-secundario hover:border-marca/60"
                                                     }`}
                                             >
                                                 <input

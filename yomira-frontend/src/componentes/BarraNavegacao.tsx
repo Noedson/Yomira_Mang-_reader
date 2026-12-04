@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { obterUsuarioLogado } from "@/infraestrutura/autenticacao/sessao";
-import { acaoSair } from "@/infraestrutura/autenticacao/acoesAutenticacao";
-
+import { MenuUsuario } from "./MenuUsuario";
 export async function BarraNavegacao() {
     const usuario = await obterUsuarioLogado();
 
@@ -44,19 +43,7 @@ export async function BarraNavegacao() {
 
                     {
                         usuario ? (
-                            <div className="flex items-center gap-3" >
-                                <span className="hidden text-sm text-texto-secundario sm:inline" >
-                                    {usuario.nomeExibicao}
-                                </span>
-                                < form action={acaoSair} >
-                                    <button
-                                        type="submit"
-                                        className="rounded-full border border-borda px-4 py-1.5 text-sm font-medium text-texto-secundario transition hover:border-perigo hover:text-texto-principal"
-                                    >
-                                        Sair
-                                    </button>
-                                </form>
-                            </div>
+                            <MenuUsuario usuario={usuario} />
                         ) : (
                             <Link
                                 href="/entrar"

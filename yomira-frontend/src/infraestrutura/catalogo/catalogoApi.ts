@@ -18,6 +18,7 @@ export interface ObraResumo {
     tipo: "MANGA" | "MANHWA" | "MANHUA" | "WEBTOON";
     status: "EM_LANCAMENTO" | "HIATO" | "FINALIZADA" | "CANCELADA";
     urlCapa: string | null;
+    ativa: boolean
     generos: GeneroResumo[];
     criadoEm: string;
     atualizadoEm: string;
@@ -44,6 +45,7 @@ export async function listarObrasPublicas(params?: {
     genero?: string;
     page?: number;
     size?: number;
+    tokenJwt?: string;
 }): Promise<PaginaSpring<ObraResumo>> {
     const query = new URLSearchParams();
     if (params?.titulo?.trim()) query.set("titulo", params.titulo.trim());
@@ -54,6 +56,7 @@ export async function listarObrasPublicas(params?: {
     const sufixo = query.toString() ? `?${query.toString()}` : "";
     return requisitarApiServidor<PaginaSpring<ObraResumo>>(
         `/api/v1/catalogo/obras${sufixo}`,
+        params?.tokenJwt ? { tokenJwt: params.tokenJwt } : undefined,
     );
 }
 
@@ -72,12 +75,16 @@ export async function listarCapitulosDaObra(
 export async function buscarObraPorSlug(slug: string): Promise<ObraResumo> {
     return requisitarApiServidor<ObraResumo>(
         `/api/v1/catalogo/obras/${encodeURIComponent(slug)}`,
+
     );
 }
 
-export async function buscarObraPorId(id: string): Promise<ObraResumo> {
+export async function buscarObraPorId(
+    id: string,
+    tokenJwt?: string,): Promise<ObraResumo> {
     return requisitarApiServidor<ObraResumo>(
         `/api/v1/catalogo/obras/id/${encodeURIComponent(id)}`,
+        tokenJwt ? { tokenJwt } : undefined,
     );
 }
 

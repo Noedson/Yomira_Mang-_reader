@@ -1,16 +1,21 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { obterUsuarioLogado } from "@/infraestrutura/autenticacao/sessao";
+import { obterTokenSessao, obterUsuarioLogado } from "@/infraestrutura/autenticacao/sessao";
 import {
     listarGenerosPublicos,
     listarObrasPublicas,
 } from "@/infraestrutura/catalogo/catalogoApi";
 import { FormularioAlterarObra } from "./FormularioAlterarObra";
 
-async function ConteudoGerenciarObras() {
-    const [usuario, paginaObras, generos] = await Promise.all([
+interface PropriedadesGerenciarObras {
+    searchParams: Promise<{ obraId?: string }>
+}
+
+async function ConteudoGerenciarObras({ searchParams }: PropriedadesGerenciarObras) {
+    const [{ obraId }, tokenJwt, usuario, generos] = await Promise.all([
+        searchParams,
+        obterTokenSessao(),
         obterUsuarioLogado(),
-        listarObrasPublicas({ page: 0, size: 50 }),
         listarGenerosPublicos().catch(() => []),
     ]);
 
@@ -18,12 +23,18 @@ async function ConteudoGerenciarObras() {
         redirect("/entrar");
     }
 
+    const paginasObras = await listarObrasPublicas({
+        page: 0,
+        size: 50,
+        tokenJwt,
+    });
+
     const ehModeracaoOuAcima =
         usuario.papel === "MODERADOR" || usuario.papel === "ADMINISTRADOR";
 
     const obrasDisponiveis = ehModeracaoOuAcima
-        ? paginaObras.content
-        : paginaObras.content.filter((obra) => !obra.urlCapa);
+        ? paginasObras.content
+        : paginasObras.content.filter((obra) => !obra.urlCapa);
 
     // Se for UPLOADER comum e não existir nenhuma obra com capa nula, bloqueia acesso
     if (!ehModeracaoOuAcima && obrasDisponiveis.length === 0) {
@@ -49,6 +60,7 @@ async function ConteudoGerenciarObras() {
             <div className="mt-6">
                 <FormularioAlterarObra
                     obras={obrasDisponiveis}
+                    obraInicialId={obraId}
                     generosCatalogo={generos}
                     ehModeracaoOuAcima={ehModeracaoOuAcima}
                 />
@@ -57,7 +69,7 @@ async function ConteudoGerenciarObras() {
     );
 }
 
-export default function PaginaGerenciarObras() {
+export default function PaginaGerenciarObras(props: PropriedadesGerenciarObras,) {
     return (
         <Suspense
             fallback={
@@ -66,7 +78,7 @@ export default function PaginaGerenciarObras() {
                 </p>
             }
         >
-            <ConteudoGerenciarObras />
+            <ConteudoGerenciarObras searchParams={props.searchParams} />
         </Suspense>
     );
 }

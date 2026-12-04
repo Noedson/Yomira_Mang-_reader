@@ -6,18 +6,21 @@
 
 ## 📌 Status Atual do Projeto
 - **Backend (`yomira-backend/`):** Migrações `V1`–`V13` ativas; **9 módulos base + MinIO S3 + Redis (Cache & Rate Limit) + Substituição Moderada de Páginas + Desativação/Reativação Auditada de Obras (`V13`)** implementados e validados (`.\mvnw.cmd test` 34/34 verde + Stress Test k6 `1.000 VUs` com `0,00%` erro).
-- **Frontend (`yomira-frontend/`):** Fundação BFF (`HttpOnly`), `/entrar`, Home (`/`), Detalhes por `UUID` (`/obras/[id]`), Leitor Anti-Scraping em `<canvas>` (`/ler/[capituloId]`) e Área de Publicação/Moderação unificada (`/uploader`, `/uploader/capitulos`, `/uploader/obras` — dinâmico entre *Gerenciar obras* e *Corrigir capa* — e `/uploader/paginas`) concluídos (`tsc --noEmit` zerado).
+- **Frontend (`yomira-frontend/`):** Fundação BFF (`HttpOnly`), `/entrar`, Home (`/`), Catálogo completo (`/catalogo` com busca `>= 3` chars, filtro `#generos`, paginação `<= 20`, interruptor liga/desliga e atalho `✦ Gerenciar obra`), Menu Suspenso por Autoridade (`MenuUsuario.tsx` na `BarraNavegacao`), Detalhes por `UUID` (`/obras/[id]`), Leitor Anti-Scraping em `<canvas>` (`/ler/[capituloId]`) e Área de Publicação/Moderação unificada (`/uploader`, `/uploader/capitulos`, `/uploader/obras` e `/uploader/paginas`) concluídos (`tsc --noEmit` zerado).
 
 ## 🎯 Próxima Tarefa Definida pelo Noedson (Em Ordem de Execução)
-1. **Passo 1 — Página do Catálogo (`src/app/catalogo/page.tsx` + atalho na `BarraNavegacao.tsx`):**
-   - Busca textual (`>= 3` chars), filtro de gêneros (`#generos`), paginação segura (`0 <= page <= 20`), botão `✦ Publicação` na navbar para `UPLOADER+`, tag/indicador de obra **desativada** no canto superior esquerdo (estilo liga/desliga para `MODERADOR+`) e botão rápido **`✦ Gerenciar obra` (`/uploader/obras?obraId=...`)**.
-2. **Passo 2 — Testes de Desativação/Reativação + Exclusão Definitiva (`DELETE /obras/{id}` — exclusivo `ADMINISTRADOR`):**
-   - Adicionar testes de integração para `PATCH /desativar` e `PATCH /reativar`; implementar exclusão definitiva exclusiva para `ADMINISTRADOR` (trilha `EXCLUSAO_OBRA` em `logs_auditoria_admin` + remoção de mídias no MinIO) e controles correspondentes em `/uploader/obras` (com pré-seleção via `?obraId=`).
-3. **Demais Frentes Futuras:** Minha Biblioteca (`/biblioteca`), Comentários na obra, Painéis `/moderacao` e `/administracao`, e Fase de Scans (`docs/specs/SPEC_SCANS_V13.md`).
+1. **Passo 2 — Testes de Desativação/Reativação + Exclusão Definitiva (`DELETE /obras/{id}` — exclusivo `ADMINISTRADOR`):**
+   - Adicionar testes de integração para `PATCH /desativar` e `PATCH /reativar`; implementar exclusão definitiva exclusiva para `ADMINISTRADOR` (trilha `EXCLUSAO_OBRA` em `logs_auditoria_admin` + remoção de mídias no MinIO) e controles correspondentes em `/uploader/obras` (com pré-seleção via `?obraId=` já pronta).
+2. **Demais Frentes Futuras:** Minha Biblioteca (`/biblioteca`), Comentários na obra, Painéis `/moderacao` e `/administracao`, e Fase de Scans (`docs/specs/SPEC_SCANS_V13.md`).
 
 ---
 
 ## 📅 Últimas Sessões Registradas
+
+### 2026-12-03 (Noite) — Página do Catálogo (`/catalogo`), Interruptor Liga/Desliga e Menu Suspenso de Autoridade
+- **BFF & Visibilidade (`catalogoApi.ts`, `/obras/[id]`, `/uploader/obras`):** Adicionado `ativa: boolean` em `ObraResumo`, repasse opcional de `tokenJwt` para `MODERADOR+` enxergar obras desativadas e pré-seleção via `?obraId=` no `FormularioAlterarObra.tsx`.
+- **Menu Suspenso por Papel (`MenuUsuario.tsx` + `BarraNavegacao.tsx`):** Dropdown acessível no avatar (`Escape` + clique fora) exibindo identidade, badge de papel (`Leitor`/`Publicador`/`Moderador`/`Administrador`), acessos progressivos de autoridade (`/uploader`, `/uploader/obras`, `/administracao`) e logout seguro.
+- **Catálogo Editorial (`/catalogo/page.tsx` + `InterruptorVisibilidadeDeObra.tsx`):** Busca textual (`>= 3` chars), pílulas `#generos`, teto de paginação (`0 <= page <= 20`), botão liga/desliga no canto superior esquerdo (direto para `ADMINISTRADOR` e com popover de motivo obrigatório para `MODERADOR` via `acaoAlternarVisibilidadeDeObra`) e atalho `✦ Gerenciar obra`.
 
 ### 2026-12-03 — Desativação/Reativação Auditada de Obras (`V13`) e Eventos Transacionais
 - **Backend (`V13__adicionar_desativacao_obra.sql`):** Adicionada coluna `ativa BOOLEAN NOT NULL DEFAULT TRUE` + índice em `obras` e ações `DESATIVACAO_OBRA`, `REATIVACAO_OBRA` e `EXCLUSAO_OBRA` na constraint de `logs_auditoria_admin`.

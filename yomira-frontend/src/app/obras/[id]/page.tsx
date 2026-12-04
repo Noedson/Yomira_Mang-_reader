@@ -28,7 +28,7 @@ async function ConteudoDetalhesObra({ params }: PropriedadesPaginaObra) {
 
     let obra;
     try {
-        obra = await buscarObraPorId(id);
+        obra = await buscarObraPorId(id, tokenJwt);
     } catch (erro) {
         if (erro instanceof ErroApiYomira && erro.status === 404) {
             notFound();

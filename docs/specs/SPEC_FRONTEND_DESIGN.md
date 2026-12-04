@@ -11,6 +11,8 @@
 
 ## 2. Rotas e Módulos Já Implementados
 - `/` (`src/app/page.tsx`): Home Editorial Cósmico consumindo catálogo real (`catalogoApi.ts`), apontando cards para `/obras/${obra.id}` (`UUID`).
+- `/catalogo` (`src/app/catalogo/page.tsx` + `InterruptorVisibilidadeDeObra.tsx`): Acervo filtrável com busca textual (`>= 3` chars), filtro `#generos`, paginação segura (`0 <= page <= 20`), interruptor liga/desliga de visibilidade (`MODERADOR` com popover de motivo obrigatório / `ADMINISTRADOR` direto) e atalho `✦ Gerenciar obra` (`/uploader/obras?obraId=`).
+- `BarraNavegacao.tsx` + `MenuUsuario.tsx`: Dropdown suspenso no avatar com identidade, badge de papel e atalhos progressivos de autoridade (`Área do Uploader`, `Painel do Moderador`, `Painel do Administrador`).
 - `/entrar` (`FormularioEntrar.tsx` + `acoesAutenticacao.ts`): Login e Cadastro via Server Actions + cookie `HttpOnly`.
 - `/obras/[id]` (`src/app/obras/[id]/page.tsx`): Ficha editorial por `UUID` (`GET /api/v1/catalogo/obras/id/{id}`); lista capítulos apenas para autenticados.
 - `/ler/[capituloId]` (`page.tsx`, `LeitorCapitulo.tsx`, `PaginaCanvas.tsx` + Proxy `/api/leitura/capitulos/[capituloId]/paginas/[ordem]/route.ts`): Leitor vertical em `<canvas>` (`IntersectionObserver` + `createImageBitmap`) sem expor URLs assinadas do MinIO no DOM, salvando progresso via `acoesLeitura.ts`.

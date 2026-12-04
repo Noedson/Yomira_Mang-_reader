@@ -454,3 +454,64 @@ export async function acaoAlterarObra(
         return { erro: "Erro inesperado ao atualizar a obra." };
     }
 }
+
+export interface ResultadoVisibilidadeObra {
+    erro?: string,
+    ativa?: boolean,
+}
+
+export async function acaoAlternarVisibilidadeDeObra(dados: {
+    obraId: string;
+    desejaAtivar: boolean;
+    motivo?: string;
+}): Promise<ResultadoVisibilidadeObra> {
+    const [tokenJwt, usuario] = await Promise.all([
+        obterTokenSessao(),
+        obterUsuarioLogado(),]);
+
+    if (!tokenJwt || !usuario) {
+        return { erro: "Sua sessão expirou. Faça login novamente" }
+    }
+
+    if (usuario.papel !== "MODERADOR" && usuario.papel !== "ADMINISTRADOR") {
+        return { erro: "Apenas a MOderação pode alterar a visibilidade da obra." }
+    }
+
+    const motivoLimpo = dados.motivo?.trim() ?? "";
+
+    if (usuario.papel === "MODERADOR" && !motivoLimpo) {
+        return { erro: "Informe o motivo para registrar na auditoria." };
+    }
+
+    const acaoRota = dados.desejaAtivar ? "reativar" : "desativar"
+
+    try {
+        const atualizada = await requisitarApiServidor<ObraResumo>(
+            `/api/v1/catalogo/obras/${encodeURIComponent(dados.obraId)}/${acaoRota}`,
+            {
+                method: "PATCH",
+                tokenJwt,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(
+                    motivoLimpo ? { motivo: motivoLimpo } : {},
+                ),
+            },
+        );
+
+        revalidatePath("/catalogo");
+        revalidatePath("/");
+        revalidatePath(`/obras/${dados.obraId}`);
+        revalidatePath("/uploader/obras");
+
+        return { ativa: atualizada.ativa };
+    } catch (erro) {
+        if (erro instanceof ErroApiYomira) {
+            return {
+                erro:
+                    erro.problema.detail ??
+                    "Não foi possível alterar a visibilidade da obra.",
+            };
+        }
+        return { erro: "Erro inesperado ao comunicar com o servidor." };
+    }
+}
