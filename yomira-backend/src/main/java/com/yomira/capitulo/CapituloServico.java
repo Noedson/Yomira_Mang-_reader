@@ -17,6 +17,7 @@ import com.yomira.compartilhado.armazenamento.ArmazenamentoObjeto;
 import com.yomira.compartilhado.tratamentoDeExcecao.RecursoNaoEncontradoExcecao;
 import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
 import com.yomira.identidade.Usuario;
+import com.yomira.notificacoes.DadosNotificacaoLoteCapitulos;
 import com.yomira.notificacoes.NotificacoesServico;
 
 @Service
@@ -63,7 +64,13 @@ public class CapituloServico {
     }
 
     @Transactional
-    public DadosCapituloResposta enviarPaginas(UUID capituloId, List<MultipartFile> arquivisPaginas) {
+    public DadosCapituloResposta enviarPaginas(UUID capituloId, List<MultipartFile> arquivosPatinas) {
+        return enviarPaginas(capituloId, arquivosPatinas, true);
+    }
+
+    @Transactional
+    public DadosCapituloResposta enviarPaginas(UUID capituloId, List<MultipartFile> arquivosPaginas,
+            boolean notificaSeguidores) {
         Capitulo capitulo = capituloRepositorio.findById(capituloId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capitulo não Encontrado"));
 
@@ -72,28 +79,43 @@ public class CapituloServico {
                     "Este capítulo já possui páginas publicadas e não pode ser sobrescrito.");
         }
 
-        if (arquivisPaginas == null || arquivisPaginas.isEmpty()) {
+        if (arquivosPaginas == null || arquivosPaginas.isEmpty()) {
             throw new RegraDeNegocioExcecao("É necessário enviar pelo menos um arquivo de pagina");
         }
 
-        if (arquivisPaginas.size() > MAXIMO_PAGINAS_POR_CAPITULO) {
+        if (arquivosPaginas.size() > MAXIMO_PAGINAS_POR_CAPITULO) {
             throw new RegraDeNegocioExcecao("Um campitulo não pode exceder 200 paginas");
         }
 
-        List<PaginaCapitulo> processarPaginas = new ArrayList<>(arquivisPaginas.size());
+        List<PaginaCapitulo> processarPaginas = new ArrayList<>(arquivosPaginas.size());
 
-        for (int i = 0; i < arquivisPaginas.size(); i++) {
+        for (int i = 0; i < arquivosPaginas.size(); i++) {
             int ordem = i + 1;
-            String urlGerada = validarEGerarUrlPagina(capitulo.getId(), ordem, arquivisPaginas.get(i));
+            String urlGerada = validarEGerarUrlPagina(capitulo.getId(), ordem, arquivosPaginas.get(i));
             processarPaginas.add(new PaginaCapitulo(ordem, urlGerada));
         }
 
-        capitulo.definirPaginas(processarPaginas);
-        notificacoesServico.notificarNovoCapitulo(
-                capitulo.getObraId(),
-                capitulo.getNumero(),
-                capitulo.getTitulo());
+        if (notificaSeguidores) {
+            capitulo.definirPaginas(processarPaginas);
+            notificacoesServico.notificarNovoCapitulo(
+                    capitulo.getObraId(),
+                    capitulo.getNumero(),
+                    capitulo.getTitulo());
+        }
         return DadosCapituloResposta.resposta(capitulo);
+    }
+
+    @Transactional
+    public void notificarLotePublicacao(UUID obraId, DadosNotificacaoLoteCapitulos dados) {
+        if (!obraServico.existeObraPorId(obraId)) {
+            throw new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo");
+        }
+
+        notificacoesServico.notificarNovosCapitulosEmMassa(
+                obraId,
+                dados.quantidade(),
+                dados.numeroInicial(),
+                dados.numeroFinal());
     }
 
     @Transactional

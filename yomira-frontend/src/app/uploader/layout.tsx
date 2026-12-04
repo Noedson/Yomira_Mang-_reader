@@ -3,6 +3,18 @@ import { redirect } from "next/navigation";
 import { obterUsuarioLogado } from "@/infraestrutura/autenticacao/sessao";
 import { listarObrasPublicas } from "@/infraestrutura/catalogo/catalogoApi";
 import { MenuLateralUploader } from "./MenuLateralUploader";
+import type { UsuarioLogado } from "@/infraestrutura/autenticacao/sessao";
+
+const ROTULO_PAPEL: Record<UsuarioLogado["papel"], string> = {
+    LEITOR: "Leitor",
+    UPLOADER: "Publicador",
+    MODERADOR: "Moderador",
+    ADMINISTRADOR: "Administrador",
+};
+
+interface PropriedadesMenuUsuario {
+    usuario: UsuarioLogado;
+}
 
 async function MolduraAutenticadaUploader({
     children,
@@ -38,7 +50,7 @@ async function MolduraAutenticadaUploader({
                     ✦ Área de publicação
                 </p>
                 <p className="mt-1 text-xs text-texto-suave">
-                    Logado como {usuario.nomeExibicao} ({usuario.papel})
+                    Logado como {usuario.nomeExibicao} ({ROTULO_PAPEL[usuario.papel]})
                 </p>
 
                 <MenuLateralUploader

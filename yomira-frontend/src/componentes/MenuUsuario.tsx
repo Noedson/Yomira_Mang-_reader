@@ -106,7 +106,7 @@ export function MenuUsuario({ usuario }: PropriedadesMenuUsuario) {
                                 <span className="text-marca" aria-hidden="true">
                                     ✦
                                 </span>
-                                <span>Área do Uploader</span>
+                                <span>Area de Publicação</span>
                             </Link>
 
                             {ehModeradorOuAcima && (

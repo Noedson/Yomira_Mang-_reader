@@ -21,6 +21,7 @@ export function MenuLateralUploader({
     const itensMenu = [
         { href: "/uploader", rotulo: "+ Cadastrar obra" },
         { href: "/uploader/capitulos", rotulo: "+ Publicar capítulo" },
+        { href: "/uploader/massa", rotulo: "+ Publicação em massa" },
         ...(mostrarGerenciarObras
             ? [{ href: "/uploader/obras", rotulo: rotuloObras }]
             : []),

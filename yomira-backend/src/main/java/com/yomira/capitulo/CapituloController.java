@@ -21,6 +21,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.yomira.identidade.PapelUsuario;
 import com.yomira.identidade.Usuario;
+import com.yomira.notificacoes.DadosNotificacaoLoteCapitulos;
 
 import jakarta.validation.Valid;
 
@@ -53,8 +54,9 @@ public class CapituloController {
     @PutMapping(value = "/{capituloId}/paginas", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DadosCapituloResposta> enviarPaginas(
             @PathVariable UUID capituloId,
-            @RequestParam("arquivos") List<MultipartFile> arquivos) {
-        DadosCapituloResposta resposta = capituloServico.enviarPaginas(capituloId, arquivos);
+            @RequestParam("arquivos") List<MultipartFile> arquivos,
+            @RequestParam(value = "notificar", defaultValue = "true") boolean notificar) {
+        DadosCapituloResposta resposta = capituloServico.enviarPaginas(capituloId, arquivos, notificar);
         return ResponseEntity.ok(resposta);
     }
 
@@ -97,6 +99,14 @@ public class CapituloController {
                 arquivos,
                 motivo);
         return ResponseEntity.ok(resposta);
+    }
+
+    @PostMapping("/obras/{obraId}/notificar-lotes")
+    public ResponseEntity<Void> notificarLote(
+            @PathVariable UUID obraId,
+            @Valid @RequestBody DadosNotificacaoLoteCapitulos dados) {
+        capituloServico.notificarLotePublicacao(obraId, dados);
+        return ResponseEntity.noContent().build();
     }
 
     private boolean podeVerDesativadas(Usuario usuario) {

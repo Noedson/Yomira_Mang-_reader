@@ -515,3 +515,114 @@ export async function acaoAlternarVisibilidadeDeObra(dados: {
         return { erro: "Erro inesperado ao comunicar com o servidor." };
     }
 }
+
+export interface ResultadoItemLote {
+    status: "publicado" | "duplicado" | "erro";
+    capituloId?: string;
+    mensagem: string;
+}
+
+export async function acaoPublicarCapituloNoLote(
+    formData: FormData,
+): Promise<ResultadoItemLote> {
+    const tokenJwt = await obterTokenSessao();
+    if (!tokenJwt) {
+        return {
+            status: "erro",
+            mensagem: "Sua sessão expirou. Faça login novamente.",
+        };
+    }
+
+    const obraId = String(formData.get("obraId") ?? "").trim();
+    const numeroTexto = String(formData.get("numero") ?? "").trim().replace(",", ".");
+    const tituloBruto = String(formData.get("titulo") ?? "").trim();
+    const numero = Number(numeroTexto);
+    const titulo = tituloBruto || null;
+
+    const arquivosValidos = formData
+        .getAll("arquivos")
+        .filter((item): item is File => item instanceof File && item.size > 0);
+
+    if (!obraId) {
+        return { status: "erro", mensagem: "Obra inválida." };
+    }
+    if (!numeroTexto || Number.isNaN(numero) || numero < 0) {
+        return { status: "erro", mensagem: "Número de capítulo inválido." };
+    }
+    if (arquivosValidos.length === 0) {
+        return { status: "erro", mensagem: "Capítulo sem páginas válidas." };
+    }
+
+    try {
+        const capituloCriado = await requisitarApiServidor<CapituloCriadoReposta>(
+            `/api/v1/capitulos/obras/${encodeURIComponent(obraId)}`,
+            {
+                method: "POST",
+                tokenJwt,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ numero, titulo }),
+            },
+        );
+
+        const formPaginas = new FormData();
+        for (const pagina of arquivosValidos) {
+            formPaginas.append("arquivos", pagina);
+        }
+
+        await requisitarApiServidor<CapituloCriadoReposta>(
+            `/api/v1/capitulos/${encodeURIComponent(capituloCriado.id)}/paginas?notificar=false`,
+            {
+                method: "PUT",
+                tokenJwt,
+                body: formPaginas,
+            },
+        );
+
+        return {
+            status: "publicado",
+            capituloId: capituloCriado.id,
+            mensagem: `${arquivosValidos.length} página(s) enviada(s).`,
+        };
+    } catch (erro) {
+        if (erro instanceof ErroApiYomira) {
+            const detalhe = erro.problema.detail ?? "Erro ao publicar capítulo.";
+            if (detalhe.toLowerCase().includes("já existe um capitulo")) {
+                return { status: "duplicado", mensagem: "Já existe na obra (pulado)." };
+            }
+            return { status: "erro", mensagem: detalhe };
+        }
+        return { status: "erro", mensagem: "Erro inesperado ao enviar capítulo." };
+    }
+}
+
+export async function acaoNotificarLoteCapitulos(
+    obraId: string,
+    quantidade: number,
+    numeroInicial: number,
+    numeroFinal: number,
+): Promise<{ erro?: string }> {
+    const tokenJwt = await obterTokenSessao();
+    if (!tokenJwt || quantidade <= 0) {
+        return {};
+    }
+
+    try {
+        await requisitarApiServidor<void>(
+            `/api/v1/capitulos/obras/${encodeURIComponent(obraId)}/notificar-lotes`,
+            {
+                method: "POST",
+                tokenJwt,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ quantidade, numeroInicial, numeroFinal }),
+            },
+        );
+        revalidatePath("/");
+        revalidatePath(`/obras/${obraId}`);
+        return {};
+    } catch (erro) {
+        if (erro instanceof ErroApiYomira) {
+            return { erro: erro.problema.detail ?? "Não foi possível notificar seguidores." };
+        }
+        return { erro: "Erro ao enviar notificação consolidada." };
+    }
+}

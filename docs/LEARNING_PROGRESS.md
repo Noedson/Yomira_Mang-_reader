@@ -17,6 +17,10 @@
 
 ## 📅 Últimas Sessões Registradas
 
+### 2026-12-04 — Publicação em Massa de Capítulos (`/uploader/massa` + Notificação Consolidada)
+- **Backend (`NotificacoesServico`, `DadosNotificacaoLoteCapitulos`, `CapituloServico`, `CapituloController`):** Adicionado parâmetro opcional `?notificar=true|false` em `PUT /api/v1/capitulos/{id}/paginas` para suprimir notificações individuais durante lotes e nova rota `POST /api/v1/capitulos/obras/{obraId}/notificar-lotes` (`UPLOADER+`) disparando **1 única notificação consolidada** por seguidor (`Cap. X ao Y`). Validado com novo teste de integração em `NotificacoesControllerTests` (`35/35` verde).
+- **Frontend (`/uploader/massa` + `acoesUploader.ts` + `MenuLateralUploader.tsx`):** Nova aba **Publicação em Massa** com entrada híbrida (pasta raiz via `webkitdirectory` com agrupamento por subpasta e ordenação natural + adição manual na fila), barra de progresso em tempo real, regra de pular capítulos duplicados, opção de retry de erros e notificação consolidada ao final (`tsc --noEmit` zerado).
+
 ### 2026-12-03 (Noite) — Página do Catálogo (`/catalogo`), Interruptor Liga/Desliga e Menu Suspenso de Autoridade
 - **BFF & Visibilidade (`catalogoApi.ts`, `/obras/[id]`, `/uploader/obras`):** Adicionado `ativa: boolean` em `ObraResumo`, repasse opcional de `tokenJwt` para `MODERADOR+` enxergar obras desativadas e pré-seleção via `?obraId=` no `FormularioAlterarObra.tsx`.
 - **Menu Suspenso por Papel (`MenuUsuario.tsx` + `BarraNavegacao.tsx`):** Dropdown acessível no avatar (`Escape` + clique fora) exibindo identidade, badge de papel (`Leitor`/`Publicador`/`Moderador`/`Administrador`), acessos progressivos de autoridade (`/uploader`, `/uploader/obras`, `/administracao`) e logout seguro.

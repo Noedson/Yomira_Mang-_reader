@@ -31,8 +31,12 @@ import com.yomira.catalogo.TipoObra;
 import com.yomira.identidade.DadosCadastroUsuario;
 import com.yomira.identidade.DadosLoginUsuario;
 import com.yomira.identidade.DadosUsuarioResposta;
+import com.yomira.identidade.PapelUsuario;
 import com.yomira.identidade.UsuarioServico;
 import com.yomira.capitulo.DadosCapituloResposta;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import org.springframework.http.MediaType;
+import com.yomira.identidade.PapelUsuario;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -182,6 +186,69 @@ class NotificacoesControllerTests {
                                 .header("Authorization", "Bearer " + seguidor.token()))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.naoLidas").value(0));
+        }
+
+        @Test
+        void deveSuprimirNotificacoesIndividuaisEConsolidarNotificacaoEmLote() throws Exception {
+                UsuarioAutenticado seguidor = cadastrarELogar("Seguidor Lote", "seguidor.lote@yomira.com");
+                UsuarioAutenticado uploader = cadastrarELogar("Uploader Lote", "uploader.lote@yomira.com");
+                usuarioServico.alterarPapel(uploader.id(), PapelUsuario.UPLOADER);
+                String tokenUploader = usuarioServico.autenticar(
+                                new DadosLoginUsuario("uploader.lote@yomira.com", "SenhaSegura123!")).accessToken();
+
+                DadoObraResposta obra = criarObraComCapa("Omniscient Reader");
+                bibliotecaServico.salvarOuAtualizar(
+                                seguidor.id(), obra.id(),
+                                new DadosAtualizacaoBiblioteca(StatusBiblioteca.LENDO, false));
+
+                DadosCapituloResposta cap1 = capituloServico.cadastrar(
+                                obra.id(), new DadosCadastroCapitulo(new BigDecimal("1"), "Início"));
+                DadosCapituloResposta cap2 = capituloServico.cadastrar(
+                                obra.id(), new DadosCadastroCapitulo(new BigDecimal("2"), "Protagonista"));
+
+                byte[] pngValido = new byte[] {
+                                (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+                                0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52
+                };
+                MockMultipartFile pag1 = new MockMultipartFile("arquivos", "01.png", "image/png", pngValido);
+                MockMultipartFile pag2 = new MockMultipartFile("arquivos", "01.png", "image/png", pngValido);
+
+                // 1. Envia páginas com notificar=false -> 0 notificações geradas
+                capituloServico.enviarPaginas(cap1.id(), List.of(pag1), false);
+                capituloServico.enviarPaginas(cap2.id(), List.of(pag2), false);
+
+                mockMvc.perform(get(ROTA_NOTIFICACOES)
+                                .header("Authorization", "Bearer " + seguidor.token()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(0));
+
+                String payloadLote = """
+                                {
+                                    "quantidade": 2,
+                                    "numeroInicial": 1,
+                                    "numeroFinal": 2
+                                }
+                                """;
+
+                // 2. LEITOR comum é barrado com 403
+                mockMvc.perform(post("/api/v1/capitulos/obras/" + obra.id() + "/notificar-lotes")
+                                .header("Authorization", "Bearer " + seguidor.token())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(payloadLote))
+                                .andExpect(status().isForbidden());
+
+                // 3. UPLOADER dispara a notificação consolidada -> 204 e 1 única notificação
+                mockMvc.perform(post("/api/v1/capitulos/obras/" + obra.id() + "/notificar-lotes")
+                                .header("Authorization", "Bearer " + tokenUploader)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(payloadLote))
+                                .andExpect(status().isNoContent());
+
+                mockMvc.perform(get(ROTA_NOTIFICACOES)
+                                .header("Authorization", "Bearer " + seguidor.token()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].mensagem", containsString("Cap. 1 ao 2")));
         }
 
 }
