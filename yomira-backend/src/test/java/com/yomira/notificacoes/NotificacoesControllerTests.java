@@ -1,6 +1,8 @@
 package com.yomira.notificacoes;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -28,6 +30,7 @@ import com.yomira.catalogo.DadosCadastroObra;
 import com.yomira.catalogo.ObraServico;
 import com.yomira.catalogo.StatusObra;
 import com.yomira.catalogo.TipoObra;
+import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
 import com.yomira.identidade.DadosCadastroUsuario;
 import com.yomira.identidade.DadosLoginUsuario;
 import com.yomira.identidade.DadosUsuarioResposta;
@@ -201,8 +204,14 @@ class NotificacoesControllerTests {
                                 seguidor.id(), obra.id(),
                                 new DadosAtualizacaoBiblioteca(StatusBiblioteca.LENDO, false));
 
+                DadosCapituloResposta cap1Rascunho = capituloServico.cadastrar(
+                                obra.id(), new DadosCadastroCapitulo(new BigDecimal("1"), null));
+                // Retomada idempotente: capítulo 1 está sem páginas -> reaproveita o mesmo ID!
                 DadosCapituloResposta cap1 = capituloServico.cadastrar(
                                 obra.id(), new DadosCadastroCapitulo(new BigDecimal("1"), "Início"));
+                assertEquals(cap1Rascunho.id(), cap1.id());
+                assertEquals("Início", cap1.titulo());
+
                 DadosCapituloResposta cap2 = capituloServico.cadastrar(
                                 obra.id(), new DadosCadastroCapitulo(new BigDecimal("2"), "Protagonista"));
 
@@ -213,14 +222,22 @@ class NotificacoesControllerTests {
                 MockMultipartFile pag1 = new MockMultipartFile("arquivos", "01.png", "image/png", pngValido);
                 MockMultipartFile pag2 = new MockMultipartFile("arquivos", "01.png", "image/png", pngValido);
 
-                // 1. Envia páginas com notificar=false -> 0 notificações geradas
-                capituloServico.enviarPaginas(cap1.id(), List.of(pag1), false);
-                capituloServico.enviarPaginas(cap2.id(), List.of(pag2), false);
+                // 1. Envia páginas com notificar=false -> persiste as páginas E gera 0
+                // notificações
+                DadosCapituloResposta cap1Publicado = capituloServico.enviarPaginas(cap1.id(), List.of(pag1), false);
+                DadosCapituloResposta cap2Publicado = capituloServico.enviarPaginas(cap2.id(), List.of(pag2), false);
+                assertEquals(1, cap1Publicado.paginas().size());
+                assertEquals(1, cap2Publicado.paginas().size());
 
-                mockMvc.perform(get(ROTA_NOTIFICACOES)
+                // Trava Anti-Nuke: agora que cap1 já possui páginas, recadastrar deve ser
+                // bloqueado!
+                assertThrows(RegraDeNegocioExcecao.class, () -> capituloServico.cadastrar(
+                                obra.id(), new DadosCadastroCapitulo(new BigDecimal("1"), "Tentativa Duplicada")));
+
+                mockMvc.perform(get("/api/v1/capitulos/" + cap1.id())
                                 .header("Authorization", "Bearer " + seguidor.token()))
                                 .andExpect(status().isOk())
-                                .andExpect(jsonPath("$.length()").value(0));
+                                .andExpect(jsonPath("$.paginas.length()").value(1));
 
                 String payloadLote = """
                                 {

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -49,18 +50,25 @@ public class CapituloServico {
             throw new RecursoNaoEncontradoExcecao("Obra não encontrada no catalogo");
         }
 
-        if (capituloRepositorio.existsByObraIdAndNumero(obraId, dados.numero())) {
-            throw new RegraDeNegocioExcecao("já existe um capitulo cadastrado com esse número para esta obra");
-        }
-
         String tituloLimpo = (dados.titulo() == null || dados.titulo().isBlank()) ? null : dados.titulo().trim();
+
+        Optional<Capitulo> existenteOpt = capituloRepositorio.findByObraIdAndNumero(obraId, dados.numero());
+        if (existenteOpt.isPresent()) {
+            Capitulo existente = existenteOpt.get();
+            if (!existente.getPaginas().isEmpty()) {
+                throw new RegraDeNegocioExcecao("já existe um capitulo cadastrado com esse número para esta obra");
+            }
+            if (tituloLimpo != null) {
+                existente.atualizarTitulo(tituloLimpo);
+            }
+            return DadosCapituloResposta.resposta(existente);
+        }
 
         Capitulo novoCapitulo = new Capitulo(obraId, dados.numero(), tituloLimpo, List.of());
 
         Capitulo capituloSalvo = capituloRepositorio.save(novoCapitulo);
 
         return DadosCapituloResposta.resposta(capituloSalvo);
-
     }
 
     @Transactional
@@ -95,8 +103,9 @@ public class CapituloServico {
             processarPaginas.add(new PaginaCapitulo(ordem, urlGerada));
         }
 
+        capitulo.definirPaginas(processarPaginas);
         if (notificaSeguidores) {
-            capitulo.definirPaginas(processarPaginas);
+
             notificacoesServico.notificarNovoCapitulo(
                     capitulo.getObraId(),
                     capitulo.getNumero(),
@@ -236,9 +245,9 @@ public class CapituloServico {
 
         String contentType = switch (extensao) {
             case "png" -> "image/png";
-            case "jpg" -> "image/jpg";
+            case "jpg" -> "image/jpeg";
             case "webp" -> "image/webp";
-            default -> "application/octer-stream";
+            default -> "application/octet-stream";
         };
 
         try {

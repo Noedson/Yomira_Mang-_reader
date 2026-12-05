@@ -91,6 +91,7 @@ export interface CapituloCriadoReposta {
     obraId: string;
     numero: number;
     titulo: string | null;
+    paginas?: { ordem: number }[]
 }
 
 export interface EstadoPublicacaoCapitulo {
@@ -569,7 +570,7 @@ export async function acaoPublicarCapituloNoLote(
             formPaginas.append("arquivos", pagina);
         }
 
-        await requisitarApiServidor<CapituloCriadoReposta>(
+        const capituloComPaginas = await requisitarApiServidor<CapituloCriadoReposta>(
             `/api/v1/capitulos/${encodeURIComponent(capituloCriado.id)}/paginas?notificar=false`,
             {
                 method: "PUT",
@@ -578,10 +579,18 @@ export async function acaoPublicarCapituloNoLote(
             },
         );
 
+        const totalPersistido = capituloComPaginas.paginas?.length ?? 0;
+        if (totalPersistido === 0) {
+            return {
+                status: "erro",
+                mensagem: "O capítulo foi criado, mas nenhuma página foi confirmada pelo servidor.",
+            };
+        }
+
         return {
             status: "publicado",
             capituloId: capituloCriado.id,
-            mensagem: `${arquivosValidos.length} página(s) enviada(s).`,
+            mensagem: `${totalPersistido} página(s) enviada(s).`,
         };
     } catch (erro) {
         if (erro instanceof ErroApiYomira) {

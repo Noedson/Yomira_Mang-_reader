@@ -2,6 +2,7 @@ package com.yomira.capitulo;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,6 +14,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 interface CapituloRepositorio extends JpaRepository<Capitulo, UUID> {
     boolean existsByObraIdAndNumero(UUID obraId, BigDecimal numero);
+
+    Optional<Capitulo> findByObraIdAndNumero(UUID obraId, BigDecimal numero);
 
     List<Capitulo> findByObraIdOrderByNumeroAsc(UUID obraId);
 }

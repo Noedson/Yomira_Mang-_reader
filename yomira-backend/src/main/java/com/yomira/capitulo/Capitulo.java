@@ -52,6 +52,10 @@ public class Capitulo extends EntidadeBase {
         }
     }
 
+    public void atualizarTitulo(String novoTitulo) {
+        this.titulo = novoTitulo;
+    }
+
     public String substituirPaginaNaOrdem(int ordem, String novaUrlImagem) {
         for (int i = 0; i < this.paginas.size(); i++) {
             PaginaCapitulo atual = this.paginas.get(i);
