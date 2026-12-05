@@ -22,6 +22,9 @@ import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignReques
 
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 @Service
 public class ArmazenamentoObjeto {
 
@@ -32,6 +35,7 @@ public class ArmazenamentoObjeto {
     private final S3Presigner s3Presigner;
     private final PropriedadesArmazenamento propriedades;
     private volatile boolean politicaPublicaCapasAplicada = false;
+    private final Set<String> bucketsVerificados = ConcurrentHashMap.newKeySet();
 
     public ArmazenamentoObjeto(S3Client s3Client, S3Presigner s3Presigner, PropriedadesArmazenamento propriedades) {
         this.s3Client = s3Client;
@@ -152,20 +156,26 @@ public class ArmazenamentoObjeto {
     }
 
     private void garantirBucketExiste(String bucket) {
+        if (bucketsVerificados.contains(bucket)) {
+            return;
+        }
         try {
             s3Client.headBucket(
                     HeadBucketRequest.builder()
                             .bucket(bucket)
                             .build());
+            bucketsVerificados.add(bucket);
         } catch (NoSuchBucketException ex) {
             s3Client.createBucket(CreateBucketRequest.builder()
                     .bucket(bucket)
                     .build());
+            bucketsVerificados.add(bucket);
         } catch (S3Exception ex) {
             if (ex.statusCode() == 404) {
                 s3Client.createBucket(CreateBucketRequest.builder()
                         .bucket(bucket)
                         .build());
+                bucketsVerificados.add(bucket);
             } else {
                 throw ex;
             }

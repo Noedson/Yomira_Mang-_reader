@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import {
     acaoNotificarLoteCapitulos,
-    acaoPublicarCapituloNoLote,
+    type ResultadoItemLote,
 } from "@/infraestrutura/catalogo/acoesUploader";
 import type { ObraResumo } from "@/infraestrutura/catalogo/catalogoApi";
 
@@ -138,49 +138,70 @@ export function FormularioPublicacaoEmMassa({
         setResumoNotificacao(null);
         pararRef.current = false;
 
-        const numerosPublicados: number[] = [];
-
-        for (const item of fila) {
-            if (pararRef.current) break;
-
-            const deveProcessar = apenasErros
+        const candidatos = fila.filter((item) =>
+            apenasErros
                 ? item.status === "erro"
-                : item.status === "aguardando" || item.status === "erro";
+                : item.status === "aguardando" || item.status === "erro",
+        );
 
-            if (!deveProcessar) continue;
+        const numerosPublicados: number[] = [];
+        let indiceAtual = 0;
+        const CONCORRENCIA_CAPITULOS = 3;
 
-            if (!item.numero.trim() || item.arquivos.length === 0) {
-                atualizarItem(item.idLocal, {
-                    status: "erro",
-                    mensagem: "Informe o número e ao menos 1 imagem válida.",
-                });
-                continue;
-            }
+        async function processarTrabalhador() {
+            while (indiceAtual < candidatos.length && !pararRef.current) {
+                const item = candidatos[indiceAtual++];
+                if (!item) break;
 
-            atualizarItem(item.idLocal, { status: "enviando", mensagem: "Enviando páginas..." });
+                if (!item.numero.trim() || item.arquivos.length === 0) {
+                    atualizarItem(item.idLocal, {
+                        status: "erro",
+                        mensagem: "Informe o número e ao menos 1 imagem válida.",
+                    });
+                    continue;
+                }
 
-            const formData = new FormData();
-            formData.set("obraId", obraId);
-            formData.set("numero", item.numero.trim());
-            formData.set("titulo", item.titulo.trim());
-            for (const arquivo of item.arquivos) {
-                formData.append("arquivos", arquivo);
-            }
+                atualizarItem(item.idLocal, { status: "enviando", mensagem: "Enviando páginas..." });
 
-            const resultado = await acaoPublicarCapituloNoLote(formData);
+                const formData = new FormData();
+                formData.set("obraId", obraId);
+                formData.set("numero", item.numero.trim());
+                formData.set("titulo", item.titulo.trim());
+                for (const arquivo of item.arquivos) {
+                    formData.append("arquivos", arquivo);
+                }
 
-            atualizarItem(item.idLocal, {
-                status: resultado.status,
-                mensagem: resultado.mensagem,
-            });
+                try {
+                    const resposta = await fetch("/api/uploader", {
+                        method: "POST",
+                        body: formData,
+                    });
+                    const resultado = (await resposta.json()) as ResultadoItemLote;
 
-            if (resultado.status === "publicado") {
-                const numeroVal = Number(item.numero.trim().replace(",", "."));
-                if (!Number.isNaN(numeroVal)) {
-                    numerosPublicados.push(numeroVal);
+                    atualizarItem(item.idLocal, {
+                        status: resultado.status,
+                        mensagem: resultado.mensagem,
+                    });
+
+                    if (resultado.status === "publicado") {
+                        const numeroVal = Number(item.numero.trim().replace(",", "."));
+                        if (!Number.isNaN(numeroVal)) {
+                            numerosPublicados.push(numeroVal);
+                        }
+                    }
+                } catch {
+                    atualizarItem(item.idLocal, {
+                        status: "erro",
+                        mensagem: "Falha de conexão ao enviar capítulo.",
+                    });
                 }
             }
         }
+
+        const totalWorkers = Math.min(CONCORRENCIA_CAPITULOS, candidatos.length);
+        await Promise.all(
+            Array.from({ length: totalWorkers }, () => processarTrabalhador()),
+        );
 
         if (numerosPublicados.length > 0) {
             const numeroInicial = Math.min(...numerosPublicados);

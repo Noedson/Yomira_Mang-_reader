@@ -7,6 +7,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -25,6 +31,7 @@ import com.yomira.notificacoes.NotificacoesServico;
 public class CapituloServico {
 
     private static final int MAXIMO_PAGINAS_POR_CAPITULO = 200;
+    private static final int CONCORRENCIA_UPLOAD_PAGINAS = 10;
     private static final long TAMANHO_MAXIMO_PAGINAS_BYTES = 5L * 1024 * 1024; // 5MB
     private static final String PREFIXO_CAMINHO_CAPITULOS = "/capitulos/";
     private final CapituloRepositorio capituloRepositorio;
@@ -95,13 +102,7 @@ public class CapituloServico {
             throw new RegraDeNegocioExcecao("Um campitulo não pode exceder 200 paginas");
         }
 
-        List<PaginaCapitulo> processarPaginas = new ArrayList<>(arquivosPaginas.size());
-
-        for (int i = 0; i < arquivosPaginas.size(); i++) {
-            int ordem = i + 1;
-            String urlGerada = validarEGerarUrlPagina(capitulo.getId(), ordem, arquivosPaginas.get(i));
-            processarPaginas.add(new PaginaCapitulo(ordem, urlGerada));
-        }
+        List<PaginaCapitulo> processarPaginas = enviarLotePaginasParalelo(capituloId, arquivosPaginas);
 
         capitulo.definirPaginas(processarPaginas);
         if (notificaSeguidores) {
@@ -191,12 +192,7 @@ public class CapituloServico {
                 .map(PaginaCapitulo::getUrlImagem)
                 .toList();
 
-        List<PaginaCapitulo> novasPaginas = new ArrayList<>(novosArquivos.size());
-        for (int i = 0; i < novosArquivos.size(); i++) {
-            int ordem = i + 1;
-            String urlGerada = validarEGerarUrlPagina(capitulo.getId(), ordem, novosArquivos.get(i));
-            novasPaginas.add(new PaginaCapitulo(ordem, urlGerada));
-        }
+        List<PaginaCapitulo> novasPaginas = enviarLotePaginasParalelo(capitulo.getId(), novosArquivos);
 
         capitulo.definirPaginas(novasPaginas);
 
@@ -233,41 +229,17 @@ public class CapituloServico {
     }
 
     private String validarEGerarUrlPagina(UUID capituloId, int ordem, MultipartFile arquivo) {
-        if (arquivo == null || arquivo.isEmpty()) {
-            throw new RegraDeNegocioExcecao("O arquivo da página " + ordem + " está vazio.");
-        }
-        if (arquivo.getSize() > TAMANHO_MAXIMO_PAGINAS_BYTES) {
-            throw new RegraDeNegocioExcecao("A página " + ordem + " excede o limite de 5 MB.");
-        }
-        String extensao = detectarFormatoPorMagicBytes(ordem, arquivo);
-        String caminhoRelativo = PREFIXO_CAMINHO_CAPITULOS + capituloId + "/pagina-" + ordem + "-" + UUID.randomUUID()
-                + "." + extensao;
-
-        String contentType = switch (extensao) {
-            case "png" -> "image/png";
-            case "jpg" -> "image/jpeg";
-            case "webp" -> "image/webp";
-            default -> "application/octet-stream";
-        };
-
-        try {
-            armazenamentoObjeto.salvarPaginaCapitulo(caminhoRelativo, arquivo.getBytes(), contentType);
-        } catch (IOException ex) {
-            throw new RegraDeNegocioExcecao("Erro ao salver a pagina " + ordem + " no armazenamento");
-        }
-
-        return caminhoRelativo;
+        PaginaPreparada preparada = prepararPaginaEmMemoria(capituloId, ordem, arquivo);
+        armazenamentoObjeto.salvarPaginaCapitulo(
+                preparada.caminhoRelativo(),
+                preparada.conteudo(),
+                preparada.contentType());
+        return preparada.caminhoRelativo();
     }
 
-    private String detectarFormatoPorMagicBytes(int ordem, MultipartFile arquivo) {
-        byte[] cabecalho = new byte[12];
-        try (InputStream is = arquivo.getInputStream()) {
-            int lidos = is.read(cabecalho);
-            if (lidos < 12) {
-                throw new RegraDeNegocioExcecao("Arquivo inválido na página " + ordem + ".");
-            }
-        } catch (IOException ex) {
-            throw new RegraDeNegocioExcecao("Erro ao ler o arquivo da página " + ordem + ".");
+    private String detectarFormatoPorMagicBytes(int ordem, byte[] cabecalho) {
+        if (cabecalho.length < 12) {
+            throw new RegraDeNegocioExcecao("Arquivo inválido na página " + ordem + ".");
         }
         // PNG: 89 50 4E 47
         if ((cabecalho[0] & 0xFF) == 0x89 && cabecalho[1] == 0x50 && cabecalho[2] == 0x4E && cabecalho[3] == 0x47) {
@@ -284,6 +256,98 @@ public class CapituloServico {
         }
         throw new RegraDeNegocioExcecao(
                 "Formato não permitido na página " + ordem + ". Apenas imagens reais PNG, JPEG ou WebP são aceitas.");
+    }
+
+    private List<PaginaCapitulo> enviarLotePaginasParalelo(UUID capituloId, List<MultipartFile> arquivos) {
+        // 1. Fail-Fast em memória: valida todas as páginas ANTES de fazer I/O de rede
+        // no S3
+        List<PaginaPreparada> preparadas = new ArrayList<>(arquivos.size());
+        for (int i = 0; i < arquivos.size(); i++) {
+            preparadas.add(prepararPaginaEmMemoria(capituloId, i + 1, arquivos.get(i)));
+        }
+
+        // 2. Upload paralelo controlado com Virtual Threads do Java 21
+        Semaphore limiteSimultaneo = new Semaphore(CONCORRENCIA_UPLOAD_PAGINAS);
+        List<String> chavesEnviadas = java.util.Collections.synchronizedList(new ArrayList<>(preparadas.size()));
+
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<?>> tarefas = new ArrayList<>(preparadas.size());
+            for (PaginaPreparada pagina : preparadas) {
+                tarefas.add(executor.submit(() -> {
+                    boolean adquiriu = false;
+                    try {
+                        limiteSimultaneo.acquire();
+                        adquiriu = true;
+                        armazenamentoObjeto.salvarPaginaCapitulo(
+                                pagina.caminhoRelativo(),
+                                pagina.conteudo(),
+                                pagina.contentType());
+                        chavesEnviadas.add(pagina.caminhoRelativo());
+                    } catch (InterruptedException ex) {
+                        Thread.currentThread().interrupt();
+                        throw new RegraDeNegocioExcecao("Upload interrompido na página " + pagina.ordem() + ".");
+                    } finally {
+                        if (adquiriu) {
+                            limiteSimultaneo.release();
+                        }
+                    }
+                }));
+            }
+
+            for (Future<?> tarefa : tarefas) {
+                tarefa.get();
+            }
+        } catch (ExecutionException ex) {
+            for (String chave : chavesEnviadas) {
+                armazenamentoObjeto.removerPaginaCapitulo(chave);
+            }
+            if (ex.getCause() instanceof RuntimeException erroDominio) {
+                throw erroDominio;
+            }
+            throw new RegraDeNegocioExcecao("Falha ao enviar páginas para o armazenamento.");
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            for (String chave : chavesEnviadas) {
+                armazenamentoObjeto.removerPaginaCapitulo(chave);
+            }
+            throw new RegraDeNegocioExcecao("Upload de páginas interrompido.");
+        }
+
+        return preparadas.stream()
+                .map(p -> new PaginaCapitulo(p.ordem(), p.caminhoRelativo()))
+                .toList();
+    }
+
+    private PaginaPreparada prepararPaginaEmMemoria(UUID capituloId, int ordem, MultipartFile arquivo) {
+        if (arquivo == null || arquivo.isEmpty()) {
+            throw new RegraDeNegocioExcecao("O arquivo da página " + ordem + " está vazio.");
+        }
+        if (arquivo.getSize() > TAMANHO_MAXIMO_PAGINAS_BYTES) {
+            throw new RegraDeNegocioExcecao("A página " + ordem + " excede o limite de 5 MB.");
+        }
+
+        byte[] bytes;
+        try {
+            bytes = arquivo.getBytes();
+        } catch (IOException ex) {
+            throw new RegraDeNegocioExcecao("Erro ao ler o arquivo da página " + ordem + ".");
+        }
+
+        String extensao = detectarFormatoPorMagicBytes(ordem, bytes);
+        String caminhoRelativo = PREFIXO_CAMINHO_CAPITULOS + capituloId + "/pagina-" + ordem + "-" + UUID.randomUUID()
+                + "." + extensao;
+
+        String contentType = switch (extensao) {
+            case "png" -> "image/png";
+            case "jpg" -> "image/jpeg";
+            case "webp" -> "image/webp";
+            default -> "application/octet-stream";
+        };
+
+        return new PaginaPreparada(ordem, caminhoRelativo, bytes, contentType);
+    }
+
+    private record PaginaPreparada(int ordem, String caminhoRelativo, byte[] conteudo, String contentType) {
     }
 
 }
