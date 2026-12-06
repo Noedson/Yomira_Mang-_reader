@@ -69,6 +69,50 @@ public class Capitulo extends EntidadeBase {
         return null;
     }
 
+    public String removerPaginaNaOrdem(int ordem) {
+        String urlRemovida = null;
+        List<PaginaCapitulo> restantes = new ArrayList<>();
+
+        for (PaginaCapitulo pagina : this.paginas) {
+            if (pagina.getOrdem() == ordem) {
+                urlRemovida = pagina.getUrlImagem();
+            } else {
+                restantes.add(pagina);
+            }
+        }
+
+        if (urlRemovida == null) {
+            return null;
+        }
+
+        List<PaginaCapitulo> renumeradas = new ArrayList<>(restantes.size());
+        for (int i = 0; i < restantes.size(); i++) {
+            renumeradas.add(new PaginaCapitulo(i + 1, restantes.get(i).getUrlImagem()));
+
+        }
+
+        definirPaginas(renumeradas);
+        return urlRemovida;
+
+    }
+
+    public int adicionarPaginaNaPosicao(int posicao, String novaUrlImagem) {
+        List<String> urls = new ArrayList<>(this.paginas.size() + 1);
+        for (PaginaCapitulo pagina : this.paginas) {
+            urls.add(pagina.getUrlImagem());
+        }
+
+        int indice = Math.max(0, Math.min(posicao - 1, urls.size()));
+        urls.add(indice, novaUrlImagem);
+
+        List<PaginaCapitulo> renumeradas = new ArrayList<>(urls.size());
+        for (int i = 0; i < urls.size(); i++) {
+            renumeradas.add(new PaginaCapitulo(i + 1, urls.get(i)));
+        }
+        definirPaginas(renumeradas);
+        return indice + 1;
+    }
+
     public UUID getObraId() {
         return obraId;
     }

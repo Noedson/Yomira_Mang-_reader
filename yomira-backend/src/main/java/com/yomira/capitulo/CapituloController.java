@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -112,6 +113,29 @@ public class CapituloController {
     private boolean podeVerDesativadas(Usuario usuario) {
         return usuario != null
                 && (usuario.getPapel() == PapelUsuario.MODERADOR || usuario.getPapel() == PapelUsuario.ADMINISTRADOR);
+    }
+
+    @DeleteMapping("/{capituloId}/paginas/{ordem}")
+    public ResponseEntity<DadosCapituloResposta> removerPaginaIndividual(
+            @AuthenticationPrincipal Usuario usuarioLogado,
+            @PathVariable UUID capituloId,
+            @PathVariable int ordem,
+            @RequestParam(value = "motivo", required = false) String motivo) {
+        DadosCapituloResposta resposta = capituloServico.removerPaginaModeracao(
+                usuarioLogado, capituloId, ordem, motivo);
+        return ResponseEntity.ok(resposta);
+    }
+
+    @PostMapping(value = "/{capituloId}/paginas", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DadosCapituloResposta> adicionarPaginaIndividual(
+            @AuthenticationPrincipal Usuario usuarioLogado,
+            @PathVariable UUID capituloId,
+            @RequestParam(value = "posicao", required = false) Integer posicao,
+            @RequestParam("arquivo") MultipartFile arquivo,
+            @RequestParam(value = "motivo", required = false) String motivo) {
+        DadosCapituloResposta resposta = capituloServico.adicionarPaginaModeracao(
+                usuarioLogado, capituloId, posicao, arquivo, motivo);
+        return ResponseEntity.ok(resposta);
     }
 
 }

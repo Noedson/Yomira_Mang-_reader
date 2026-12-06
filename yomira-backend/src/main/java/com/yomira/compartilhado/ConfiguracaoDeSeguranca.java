@@ -86,6 +86,12 @@ public class ConfiguracaoDeSeguranca {
                                                                 .requestMatchers(HttpMethod.PATCH,
                                                                                 "/api/v1/capitulos/*/paginas/*")
                                                                 .hasAnyRole("MODERADOR", "ADMINISTRADOR")
+                                                                .requestMatchers(HttpMethod.DELETE,
+                                                                                "/api/v1/capitulos/*/paginas/*")
+                                                                .hasAnyRole("MODERADOR", "ADMINISTRADOR")
+                                                                .requestMatchers(HttpMethod.POST,
+                                                                                "/api/v1/capitulos/*/paginas")
+                                                                .hasAnyRole("MODERADOR", "ADMINISTRADOR")
                                                                 .requestMatchers(HttpMethod.PUT,
                                                                                 "/api/v1/capitulos/*/paginas/moderacao")
                                                                 .hasAnyRole("MODERADOR", "ADMINISTRADOR")

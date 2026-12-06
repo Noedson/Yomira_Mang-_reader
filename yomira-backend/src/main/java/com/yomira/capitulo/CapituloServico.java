@@ -1,7 +1,6 @@
 package com.yomira.capitulo;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -163,6 +162,73 @@ public class CapituloServico {
 
         // 3. Remove o objeto órfão antigo do bucket privado
         armazenamentoObjeto.removerPaginaCapitulo(urlAntiga);
+
+        return DadosCapituloResposta.resposta(capitulo);
+    }
+
+    @Transactional
+    public DadosCapituloResposta removerPaginaModeracao(
+            Usuario responsavel,
+            UUID capituloId,
+            int ordem,
+            String motivo) {
+        Capitulo capitulo = capituloRepositorio.findById(capituloId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capítulo não encontrado."));
+
+        if (capitulo.getPaginas().size() <= 1) {
+            throw new RegraDeNegocioExcecao(
+                    "Um capítulo não pode ficar sem páginas. Substitua a página em vez de removê-la.");
+        }
+
+        boolean ordemExiste = capitulo.getPaginas().stream().anyMatch(p -> p.getOrdem() == ordem);
+        if (!ordemExiste) {
+            throw new RecursoNaoEncontradoExcecao("A página " + ordem + " não existe neste capítulo.");
+        }
+
+        String numeroFormatado = capitulo.getNumero().stripTrailingZeros().toPlainString();
+        administracaoServico.registrarAuditoriaConteudoModerado(
+                responsavel,
+                TipoAcaoAuditoria.SUBSTITUICAO_PAGINAS_CAPITULO,
+                "Remoção da página #" + ordem + " do cap. " + numeroFormatado + " (ID " + capitulo.getId() + ")",
+                motivo);
+
+        String urlRemovida = capitulo.removerPaginaNaOrdem(ordem);
+        armazenamentoObjeto.removerPaginaCapitulo(urlRemovida);
+
+        return DadosCapituloResposta.resposta(capitulo);
+    }
+
+    @Transactional
+    public DadosCapituloResposta adicionarPaginaModeracao(
+            Usuario responsavel,
+            UUID capituloId,
+            Integer posicao,
+            MultipartFile novoArquivo,
+            String motivo) {
+        Capitulo capitulo = capituloRepositorio.findById(capituloId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capítulo não encontrado."));
+
+        int totalAtual = capitulo.getPaginas().size();
+        if (totalAtual >= MAXIMO_PAGINAS_POR_CAPITULO) {
+            throw new RegraDeNegocioExcecao("Um capítulo não pode exceder 200 páginas.");
+        }
+
+        int posicaoEfetiva = (posicao == null) ? totalAtual + 1 : posicao;
+        if (posicaoEfetiva < 1 || posicaoEfetiva > totalAtual + 1) {
+            throw new RegraDeNegocioExcecao(
+                    "Posição inválida. Informe um valor entre 1 e " + (totalAtual + 1) + ".");
+        }
+
+        String numeroFormatado = capitulo.getNumero().stripTrailingZeros().toPlainString();
+        administracaoServico.registrarAuditoriaConteudoModerado(
+                responsavel,
+                TipoAcaoAuditoria.SUBSTITUICAO_PAGINAS_CAPITULO,
+                "Adição de página na posição #" + posicaoEfetiva + " do cap. " + numeroFormatado
+                        + " (ID " + capitulo.getId() + ")",
+                motivo);
+
+        String novaUrlRelativa = validarEGerarUrlPagina(capitulo.getId(), posicaoEfetiva, novoArquivo);
+        capitulo.adicionarPaginaNaPosicao(posicaoEfetiva, novaUrlRelativa);
 
         return DadosCapituloResposta.resposta(capitulo);
     }
