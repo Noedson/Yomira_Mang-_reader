@@ -330,6 +330,133 @@ export async function acaoSubstituirLotePaginasModeracao(
     }
 }
 
+export async function acaoRemoverPaginasModeracao(
+    formData: FormData,
+): Promise<ResultadoModeracaoPaginas> {
+    const [tokenJwt, usuario] = await Promise.all([
+        obterTokenSessao(),
+        obterUsuarioLogado(),
+    ]);
+
+    if (!tokenJwt || !usuario) {
+        return { erro: "Sua sessão expirou. Faça login novamente." };
+    }
+    if (usuario.papel !== "MODERADOR" && usuario.papel !== "ADMINISTRADOR") {
+        return { erro: "Apenas a Moderação pode remover páginas publicadas." };
+    }
+
+    const capituloId = String(formData.get("capituloId") ?? "").trim();
+    const ordensBrutas = formData
+        .getAll("ordens")
+        .map((v) => Number(v))
+        .filter((n) => Number.isInteger(n) && n >= 1);
+    const motivo = String(formData.get("motivo") ?? "").trim();
+
+    if (!capituloId || ordensBrutas.length === 0) {
+        return { erro: "Selecione pelo menos uma página válida para remover." };
+    }
+    if (usuario.papel === "MODERADOR" && !motivo) {
+        return { erro: "O motivo é obrigatório para ações da Moderação." };
+    }
+
+    const params = new URLSearchParams();
+    params.set("ordens", ordensBrutas.join(","));
+    if (motivo) {
+        params.set("motivo", motivo);
+    }
+
+    try {
+        const atualizado = await requisitarApiServidor<{
+            paginas: { ordem: number }[];
+        }>(
+            `/api/v1/capitulos/${encodeURIComponent(capituloId)}/paginas?${params.toString()}`,
+            {
+                method: "DELETE",
+                tokenJwt,
+            },
+        );
+
+        revalidatePath(`/ler/${capituloId}`);
+        return {
+            sucesso: `${ordensBrutas.length} página(s) removida(s) e reordenadas com sucesso!`,
+            novasOrdens: atualizado.paginas.map((p) => p.ordem),
+        };
+    } catch (erro) {
+        if (erro instanceof ErroApiYomira) {
+            return { erro: erro.problema.detail ?? erro.message };
+        }
+        return { erro: "Erro inesperado ao remover as páginas." };
+    }
+}
+
+export async function acaoAdicionarPaginaModeracao(
+    formData: FormData,
+): Promise<ResultadoModeracaoPaginas> {
+    const [tokenJwt, usuario] = await Promise.all([
+        obterTokenSessao(),
+        obterUsuarioLogado(),
+    ]);
+
+    if (!tokenJwt || !usuario) {
+        return { erro: "Sua sessão expirou. Faça login novamente." };
+    }
+    if (usuario.papel !== "MODERADOR" && usuario.papel !== "ADMINISTRADOR") {
+        return { erro: "Apenas a Moderação pode adicionar páginas." };
+    }
+
+    const capituloId = String(formData.get("capituloId") ?? "").trim();
+    const posicaoTexto = String(formData.get("posicao") ?? "").trim();
+    const motivo = String(formData.get("motivo") ?? "").trim();
+    const arquivos = formData
+        .getAll("arquivos")
+        .filter((item): item is File => item instanceof File && item.size > 0);
+
+    if (!capituloId) {
+        return { erro: "Selecione um capítulo válido." };
+    }
+    if (arquivos.length === 0) {
+        return { erro: "Selecione pelo menos uma imagem válida (PNG, JPEG ou WebP)." };
+    }
+    if (usuario.papel === "MODERADOR" && !motivo) {
+        return { erro: "O motivo é obrigatório para ações da Moderação." };
+    }
+
+    try {
+        const corpo = new FormData();
+        for (const arq of arquivos) {
+            corpo.append("arquivos", arq);
+        }
+        if (posicaoTexto) {
+            corpo.append("posicao", posicaoTexto);
+        }
+        if (motivo) {
+            corpo.append("motivo", motivo);
+        }
+
+        const atualizado = await requisitarApiServidor<{
+            paginas: { ordem: number }[];
+        }>(
+            `/api/v1/capitulos/${encodeURIComponent(capituloId)}/paginas`,
+            {
+                method: "POST",
+                tokenJwt,
+                body: corpo,
+            },
+        );
+
+        revalidatePath(`/ler/${capituloId}`);
+        return {
+            sucesso: `${arquivos.length} página(s) adicionada(s)! Total atual: ${atualizado.paginas.length} página(s).`,
+            novasOrdens: atualizado.paginas.map((p) => p.ordem),
+        };
+    } catch (erro) {
+        if (erro instanceof ErroApiYomira) {
+            return { erro: erro.problema.detail ?? erro.message };
+        }
+        return { erro: "Erro inesperado ao adicionar as páginas." };
+    }
+}
+
 export interface EstadoAlteracaoObra {
     erro?: string;
     sucesso?: string;

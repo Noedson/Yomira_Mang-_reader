@@ -70,40 +70,47 @@ public class Capitulo extends EntidadeBase {
     }
 
     public String removerPaginaNaOrdem(int ordem) {
-        String urlRemovida = null;
+        List<String> removidas = removerPaginasNasOrdens(java.util.Set.of(ordem));
+        return removidas.isEmpty() ? null : removidas.get(0);
+    }
+
+    public List<String> removerPaginasNasOrdens(java.util.Set<Integer> ordensParaRemover) {
+        List<String> urlsRemovidas = new ArrayList<>();
         List<PaginaCapitulo> restantes = new ArrayList<>();
 
         for (PaginaCapitulo pagina : this.paginas) {
-            if (pagina.getOrdem() == ordem) {
-                urlRemovida = pagina.getUrlImagem();
+            if (ordensParaRemover.contains(pagina.getOrdem())) {
+                urlsRemovidas.add(pagina.getUrlImagem());
             } else {
                 restantes.add(pagina);
             }
         }
 
-        if (urlRemovida == null) {
-            return null;
+        if (urlsRemovidas.isEmpty()) {
+            return urlsRemovidas;
         }
 
         List<PaginaCapitulo> renumeradas = new ArrayList<>(restantes.size());
         for (int i = 0; i < restantes.size(); i++) {
             renumeradas.add(new PaginaCapitulo(i + 1, restantes.get(i).getUrlImagem()));
-
         }
 
         definirPaginas(renumeradas);
-        return urlRemovida;
-
+        return urlsRemovidas;
     }
 
     public int adicionarPaginaNaPosicao(int posicao, String novaUrlImagem) {
-        List<String> urls = new ArrayList<>(this.paginas.size() + 1);
+        return adicionarPaginasNaPosicao(posicao, List.of(novaUrlImagem));
+    }
+
+    public int adicionarPaginasNaPosicao(int posicao, List<String> novasUrlsImagem) {
+        List<String> urls = new ArrayList<>(this.paginas.size() + novasUrlsImagem.size());
         for (PaginaCapitulo pagina : this.paginas) {
             urls.add(pagina.getUrlImagem());
         }
 
         int indice = Math.max(0, Math.min(posicao - 1, urls.size()));
-        urls.add(indice, novaUrlImagem);
+        urls.addAll(indice, novasUrlsImagem);
 
         List<PaginaCapitulo> renumeradas = new ArrayList<>(urls.size());
         for (int i = 0; i < urls.size(); i++) {

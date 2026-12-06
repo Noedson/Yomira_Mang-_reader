@@ -87,6 +87,7 @@ public class ConfiguracaoDeSeguranca {
                                                                                 "/api/v1/capitulos/*/paginas/*")
                                                                 .hasAnyRole("MODERADOR", "ADMINISTRADOR")
                                                                 .requestMatchers(HttpMethod.DELETE,
+                                                                                "/api/v1/capitulos/*/paginas",
                                                                                 "/api/v1/capitulos/*/paginas/*")
                                                                 .hasAnyRole("MODERADOR", "ADMINISTRADOR")
                                                                 .requestMatchers(HttpMethod.POST,

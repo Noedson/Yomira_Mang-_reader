@@ -126,15 +126,26 @@ public class CapituloController {
         return ResponseEntity.ok(resposta);
     }
 
+    @DeleteMapping("/{capituloId}/paginas")
+    public ResponseEntity<DadosCapituloResposta> removerMultiplasPaginas(
+            @AuthenticationPrincipal Usuario usuarioLogado,
+            @PathVariable UUID capituloId,
+            @RequestParam("ordens") java.util.Set<Integer> ordens,
+            @RequestParam(value = "motivo", required = false) String motivo) {
+        DadosCapituloResposta resposta = capituloServico.removerPaginasModeracao(
+                usuarioLogado, capituloId, ordens, motivo);
+        return ResponseEntity.ok(resposta);
+    }
+
     @PostMapping(value = "/{capituloId}/paginas", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<DadosCapituloResposta> adicionarPaginaIndividual(
+    public ResponseEntity<DadosCapituloResposta> adicionarPaginas(
             @AuthenticationPrincipal Usuario usuarioLogado,
             @PathVariable UUID capituloId,
             @RequestParam(value = "posicao", required = false) Integer posicao,
-            @RequestParam("arquivo") MultipartFile arquivo,
+            @RequestParam("arquivos") List<MultipartFile> arquivos,
             @RequestParam(value = "motivo", required = false) String motivo) {
-        DadosCapituloResposta resposta = capituloServico.adicionarPaginaModeracao(
-                usuarioLogado, capituloId, posicao, arquivo, motivo);
+        DadosCapituloResposta resposta = capituloServico.adicionarPaginasModeracao(
+                usuarioLogado, capituloId, posicao, arquivos, motivo);
         return ResponseEntity.ok(resposta);
     }
 

@@ -172,44 +172,70 @@ public class CapituloServico {
             UUID capituloId,
             int ordem,
             String motivo) {
+        return removerPaginasModeracao(responsavel, capituloId, java.util.Set.of(ordem), motivo);
+    }
+
+    @Transactional
+    public DadosCapituloResposta removerPaginasModeracao(
+            Usuario responsavel,
+            UUID capituloId,
+            java.util.Set<Integer> ordens,
+            String motivo) {
         Capitulo capitulo = capituloRepositorio.findById(capituloId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capítulo não encontrado."));
 
-        if (capitulo.getPaginas().size() <= 1) {
-            throw new RegraDeNegocioExcecao(
-                    "Um capítulo não pode ficar sem páginas. Substitua a página em vez de removê-la.");
+        if (ordens == null || ordens.isEmpty()) {
+            throw new RegraDeNegocioExcecao("Selecione pelo menos uma página para remover.");
         }
 
-        boolean ordemExiste = capitulo.getPaginas().stream().anyMatch(p -> p.getOrdem() == ordem);
-        if (!ordemExiste) {
-            throw new RecursoNaoEncontradoExcecao("A página " + ordem + " não existe neste capítulo.");
+        java.util.Set<Integer> ordensOrdenadas = new java.util.TreeSet<>(ordens);
+        java.util.Set<Integer> existentes = capitulo.getPaginas().stream()
+                .map(PaginaCapitulo::getOrdem)
+                .collect(java.util.stream.Collectors.toSet());
+
+        for (Integer ordem : ordensOrdenadas) {
+            if (!existentes.contains(ordem)) {
+                throw new RecursoNaoEncontradoExcecao("A página " + ordem + " não existe neste capítulo.");
+            }
+        }
+
+        if (capitulo.getPaginas().size() - ordensOrdenadas.size() < 1) {
+            throw new RegraDeNegocioExcecao(
+                    "Um capítulo não pode ficar sem páginas. Mantenha pelo menos 1 página ou substitua o capítulo.");
         }
 
         String numeroFormatado = capitulo.getNumero().stripTrailingZeros().toPlainString();
         administracaoServico.registrarAuditoriaConteudoModerado(
                 responsavel,
                 TipoAcaoAuditoria.SUBSTITUICAO_PAGINAS_CAPITULO,
-                "Remoção da página #" + ordem + " do cap. " + numeroFormatado + " (ID " + capitulo.getId() + ")",
+                "Remoção de " + ordensOrdenadas.size() + " página(s) " + ordensOrdenadas
+                        + " do cap. " + numeroFormatado + " (ID " + capitulo.getId() + ")",
                 motivo);
 
-        String urlRemovida = capitulo.removerPaginaNaOrdem(ordem);
-        armazenamentoObjeto.removerPaginaCapitulo(urlRemovida);
+        List<String> urlsRemovidas = capitulo.removerPaginasNasOrdens(ordensOrdenadas);
+        for (String urlRemovida : urlsRemovidas) {
+            armazenamentoObjeto.removerPaginaCapitulo(urlRemovida);
+        }
 
         return DadosCapituloResposta.resposta(capitulo);
     }
 
     @Transactional
-    public DadosCapituloResposta adicionarPaginaModeracao(
+    public DadosCapituloResposta adicionarPaginasModeracao(
             Usuario responsavel,
             UUID capituloId,
             Integer posicao,
-            MultipartFile novoArquivo,
+            List<MultipartFile> novosArquivos,
             String motivo) {
         Capitulo capitulo = capituloRepositorio.findById(capituloId)
                 .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capítulo não encontrado."));
 
+        if (novosArquivos == null || novosArquivos.isEmpty()) {
+            throw new RegraDeNegocioExcecao("Selecione pelo menos uma imagem para adicionar.");
+        }
+
         int totalAtual = capitulo.getPaginas().size();
-        if (totalAtual >= MAXIMO_PAGINAS_POR_CAPITULO) {
+        if (totalAtual + novosArquivos.size() > MAXIMO_PAGINAS_POR_CAPITULO) {
             throw new RegraDeNegocioExcecao("Um capítulo não pode exceder 200 páginas.");
         }
 
@@ -223,12 +249,15 @@ public class CapituloServico {
         administracaoServico.registrarAuditoriaConteudoModerado(
                 responsavel,
                 TipoAcaoAuditoria.SUBSTITUICAO_PAGINAS_CAPITULO,
-                "Adição de página na posição #" + posicaoEfetiva + " do cap. " + numeroFormatado
-                        + " (ID " + capitulo.getId() + ")",
+                "Adição de " + novosArquivos.size() + " página(s) a partir da posição #" + posicaoEfetiva
+                        + " do cap. " + numeroFormatado + " (ID " + capitulo.getId() + ")",
                 motivo);
 
-        String novaUrlRelativa = validarEGerarUrlPagina(capitulo.getId(), posicaoEfetiva, novoArquivo);
-        capitulo.adicionarPaginaNaPosicao(posicaoEfetiva, novaUrlRelativa);
+        List<String> novasUrls = enviarLotePaginasParalelo(capitulo.getId(), novosArquivos)
+                .stream()
+                .map(PaginaCapitulo::getUrlImagem)
+                .toList();
+        capitulo.adicionarPaginasNaPosicao(posicaoEfetiva, novasUrls);
 
         return DadosCapituloResposta.resposta(capitulo);
     }
