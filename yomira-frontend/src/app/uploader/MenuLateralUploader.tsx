@@ -4,29 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 interface PropriedadesMenuLateral {
-    ehModeracaoOuAcima: boolean;
-    mostrarGerenciarObras: boolean;
+    mostrarCorrigirCapa: boolean;
 }
 
 export function MenuLateralUploader({
-    ehModeracaoOuAcima,
-    mostrarGerenciarObras,
+    mostrarCorrigirCapa,
 }: PropriedadesMenuLateral) {
     const caminhoAtual = usePathname();
-
-    const rotuloObras = ehModeracaoOuAcima
-        ? "✦ Gerenciar obras"
-        : "✦ Corrigir capa";
 
     const itensMenu = [
         { href: "/uploader", rotulo: "+ Cadastrar obra" },
         { href: "/uploader/capitulos", rotulo: "+ Publicar capítulo" },
         { href: "/uploader/massa", rotulo: "+ Publicação em massa" },
-        ...(mostrarGerenciarObras
-            ? [{ href: "/uploader/obras", rotulo: rotuloObras }]
-            : []),
-        ...(ehModeracaoOuAcima
-            ? [{ href: "/uploader/paginas", rotulo: "✦ Revisar páginas" }]
+        ...(mostrarCorrigirCapa
+            ? [{ href: "/uploader/obras", rotulo: "✦ Corrigir capa" }]
             : []),
     ];
 

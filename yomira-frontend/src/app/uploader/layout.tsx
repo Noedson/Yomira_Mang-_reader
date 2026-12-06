@@ -33,12 +33,12 @@ async function MolduraAutenticadaUploader({
     const ehModeracaoOuAcima =
         usuario.papel === "MODERADOR" || usuario.papel === "ADMINISTRADOR";
 
-    let mostrarGerenciarObras = ehModeracaoOuAcima;
+    let mostrarCorrigirCapa = false;
     if (!ehModeracaoOuAcima) {
         const pagina = await listarObrasPublicas({ page: 0, size: 50 }).catch(
             () => null,
         );
-        mostrarGerenciarObras = Boolean(
+        mostrarCorrigirCapa = Boolean(
             pagina?.content.some((obra) => !obra.urlCapa),
         );
     }
@@ -54,8 +54,7 @@ async function MolduraAutenticadaUploader({
                 </p>
 
                 <MenuLateralUploader
-                    ehModeracaoOuAcima={ehModeracaoOuAcima}
-                    mostrarGerenciarObras={mostrarGerenciarObras}
+                    mostrarCorrigirCapa={mostrarCorrigirCapa}
                 />
             </aside>
 

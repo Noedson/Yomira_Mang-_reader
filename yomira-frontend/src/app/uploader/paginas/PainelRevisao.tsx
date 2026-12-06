@@ -15,6 +15,7 @@ import type {
 
 interface PropriedadesPainelRevisao {
     obras: ObraResumo[];
+    obraInicialId?: string;
     capitulosIniciais: CapituloResumo[];
     ordensIniciais: number[];
     exigeMotivo: boolean;
@@ -22,11 +23,12 @@ interface PropriedadesPainelRevisao {
 
 export function PainelRevisaoPaginas({
     obras,
+    obraInicialId,
     capitulosIniciais,
     ordensIniciais,
     exigeMotivo,
 }: PropriedadesPainelRevisao) {
-    const [obraId, setObraId] = useState(obras[0]?.id ?? "");
+    const [obraId, setObraId] = useState(obraInicialId ?? obras[0]?.id ?? "");
     const [capitulos, setCapitulos] =
         useState<CapituloResumo[]>(capitulosIniciais);
     const [capituloId, setCapituloId] = useState(capitulosIniciais[0]?.id ?? "");
