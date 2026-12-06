@@ -51,18 +51,16 @@ function CapaCardCatalogo({ obra }: { obra: ObraResumo }) {
             <img
                 src={obra.urlCapa}
                 alt={`Capa de ${obra.titulo}`}
-                className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${
-                    !obra.ativa ? "opacity-50 grayscale" : ""
-                }`}
+                className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${!obra.ativa ? "opacity-50 grayscale" : ""
+                    }`}
             />
         );
     }
 
     return (
         <div
-            className={`flex h-full w-full flex-col justify-end bg-gradient-to-b from-marca-suave/70 via-superficie-elevada to-fundo p-3 ${
-                !obra.ativa ? "opacity-50 grayscale" : ""
-            }`}
+            className={`flex h-full w-full flex-col justify-end bg-gradient-to-b from-marca-suave/70 via-superficie-elevada to-fundo p-3 ${!obra.ativa ? "opacity-50 grayscale" : ""
+                }`}
         >
             <span className="line-clamp-2 font-editorial text-sm font-semibold text-texto-principal">
                 {obra.titulo}
@@ -259,11 +257,10 @@ export async function CatalogoVitrine({
                                 href={montarUrlCatalogo(rotaBase, {
                                     titulo: tituloValido,
                                 })}
-                                className={`rounded-full border px-3.5 py-1 text-xs font-medium transition ${
-                                    !generoSelecionado
+                                className={`rounded-full border px-3.5 py-1 text-xs font-medium transition ${!generoSelecionado
                                         ? "border-marca bg-marca text-texto-principal"
                                         : "border-borda bg-fundo text-texto-secundario hover:border-marca/60 hover:text-texto-principal"
-                                }`}
+                                    }`}
                             >
                                 Todos
                             </Link>
@@ -280,11 +277,10 @@ export async function CatalogoVitrine({
                                             titulo: tituloValido,
                                             genero: ativo ? undefined : g.slug,
                                         })}
-                                        className={`rounded-full border px-3.5 py-1 text-xs font-medium transition ${
-                                            ativo
+                                        className={`rounded-full border px-3.5 py-1 text-xs font-medium transition ${ativo
                                                 ? "border-marca bg-marca text-texto-principal"
                                                 : "border-borda bg-fundo text-texto-secundario hover:border-marca/60 hover:text-texto-principal"
-                                        }`}
+                                            }`}
                                     >
                                         {g.nome}
                                     </Link>
@@ -322,11 +318,10 @@ export async function CatalogoVitrine({
                     {paginaObras.content.map((obra) => (
                         <article
                             key={obra.id}
-                            className={`group relative flex flex-col justify-between rounded-xl border p-2.5 transition ${
-                                obra.ativa
+                            className={`group relative flex flex-col justify-between rounded-xl border p-2.5 transition ${obra.ativa
                                     ? "border-borda-sutil bg-superficie hover:border-marca/60 hover:bg-superficie-elevada"
                                     : "border-perigo/40 bg-superficie/70"
-                            }`}
+                                }`}
                         >
                             <div>
                                 <div className="relative aspect-[2/3] overflow-visible">
@@ -347,6 +342,14 @@ export async function CatalogoVitrine({
                                                 className="absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-borda bg-fundo/85 text-texto-principal shadow-md backdrop-blur-sm transition hover:border-marca hover:bg-marca"
                                             >
                                                 <IconeFerramentas />
+                                            </Link>
+                                            <Link
+                                                href={`/moderacao/paginas?obraId=${obra.id}`}
+                                                title="Revisar páginas"
+                                                aria-label={`Revisar páginas de ${obra.titulo}`}
+                                                className="absolute bottom-2 left-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-borda bg-fundo/85 text-texto-principal shadow-md backdrop-blur-sm transition hover:border-acento-ciano hover:bg-acento-ciano hover:text-fundo"
+                                            >
+                                                <IconeFolha />
                                             </Link>
                                         </>
                                     )}
@@ -372,22 +375,11 @@ export async function CatalogoVitrine({
                                 </Link>
                             </div>
 
-                            <div className="mt-2.5 flex items-center justify-between gap-2">
-                                <span className="inline-block rounded-full bg-marca-suave px-2.5 py-0.5 text-[11px] font-medium text-marca-hover">
-                                    {formatarStatusObra(obra.status)}
-                                </span>
-
-                                {ehModeracaoAtiva && (
-                                    <Link
-                                        href={`/moderacao/paginas?obraId=${obra.id}`}
-                                        title="Revisar páginas"
-                                        aria-label={`Revisar páginas de ${obra.titulo}`}
-                                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-borda bg-fundo text-texto-secundario transition hover:border-acento-ciano hover:text-acento-ciano"
-                                    >
-                                        <IconeFolha />
-                                    </Link>
-                                )}
-                            </div>
+                                <div className="mt-2.5">
+                                    <span className="inline-block rounded-full bg-marca-suave px-2.5 py-0.5 text-[11px] font-medium text-marca-hover">
+                                        {formatarStatusObra(obra.status)}
+                                    </span>
+                                </div>
                         </article>
                     ))}
                 </section>
