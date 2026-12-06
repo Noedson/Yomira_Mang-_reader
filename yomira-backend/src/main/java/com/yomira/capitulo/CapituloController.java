@@ -61,6 +61,21 @@ public class CapituloController {
         return ResponseEntity.ok(resposta);
     }
 
+    @PostMapping(value = "/{capituloId}/paginas/bloco", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<List<String>> enviarBlocoPaginas(
+            @PathVariable UUID capituloId,
+            @RequestParam("arquivos") List<MultipartFile> arquivos) {
+        return ResponseEntity.ok(capituloServico.enviarBlocoPaginas(capituloId, arquivos));
+    }
+
+    @PutMapping("/{capituloId}/paginas/finalizar")
+    public ResponseEntity<DadosCapituloResposta> finalizarPaginasEmBloco(
+            @PathVariable UUID capituloId,
+            @RequestBody List<String> urlsPaginas,
+            @RequestParam(value = "notificar", defaultValue = "true") boolean notificar) {
+        return ResponseEntity.ok(capituloServico.finalizarPaginasEmBloco(capituloId, urlsPaginas, notificar));
+    }
+
     @GetMapping("/obras/{obraId}")
     public ResponseEntity<List<DadosCapituloResumoResposta>> listarPorObra(
             @AuthenticationPrincipal Usuario usuarioLogado,

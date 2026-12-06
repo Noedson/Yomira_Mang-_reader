@@ -302,6 +302,62 @@ public class CapituloServico {
         return DadosCapituloResposta.resposta(capitulo);
     }
 
+    public List<String> enviarBlocoPaginas(UUID capituloId, List<MultipartFile> arquivosBloco) {
+        if (!capituloRepositorio.existsById(capituloId)) {
+            throw new RecursoNaoEncontradoExcecao("Capítulo não encontrado.");
+        }
+        if (arquivosBloco == null || arquivosBloco.isEmpty()) {
+            throw new RegraDeNegocioExcecao("É necessário enviar pelo menos um arquivo de página no bloco.");
+        }
+        if (arquivosBloco.size() > MAXIMO_PAGINAS_POR_CAPITULO) {
+            throw new RegraDeNegocioExcecao("Um capítulo não pode exceder 200 páginas.");
+        }
+
+        return enviarLotePaginasParalelo(capituloId, arquivosBloco)
+                .stream()
+                .map(PaginaCapitulo::getUrlImagem)
+                .toList();
+    }
+
+    @Transactional
+    public DadosCapituloResposta finalizarPaginasEmBloco(
+            UUID capituloId,
+            List<String> urlsPaginas,
+            boolean notificaSeguidores) {
+        Capitulo capitulo = capituloRepositorio.findById(capituloId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Capítulo não encontrado."));
+
+        if (!capitulo.getPaginas().isEmpty()) {
+            throw new RegraDeNegocioExcecao(
+                    "Este capítulo já possui páginas publicadas e não pode ser sobrescrito.");
+        }
+        if (urlsPaginas == null || urlsPaginas.isEmpty()) {
+            throw new RegraDeNegocioExcecao("É necessário informar pelo menos uma página para finalizar o capítulo.");
+        }
+        if (urlsPaginas.size() > MAXIMO_PAGINAS_POR_CAPITULO) {
+            throw new RegraDeNegocioExcecao("Um capítulo não pode exceder 200 páginas.");
+        }
+
+        String prefixoEsperado = PREFIXO_CAMINHO_CAPITULOS + capituloId + "/";
+        List<PaginaCapitulo> paginasOrdenadas = new ArrayList<>(urlsPaginas.size());
+        for (int i = 0; i < urlsPaginas.size(); i++) {
+            String url = urlsPaginas.get(i);
+            if (url == null || !url.startsWith(prefixoEsperado) || url.contains("..")) {
+                throw new RegraDeNegocioExcecao("Caminho de página inválido para este capítulo.");
+            }
+            paginasOrdenadas.add(new PaginaCapitulo(i + 1, url));
+        }
+
+        capitulo.definirPaginas(paginasOrdenadas);
+        if (notificaSeguidores) {
+            notificacoesServico.notificarNovoCapitulo(
+                    capitulo.getObraId(),
+                    capitulo.getNumero(),
+                    capitulo.getTitulo());
+        }
+        return DadosCapituloResposta.resposta(capitulo);
+    }
+
     @Transactional(readOnly = true)
     public List<DadosCapituloResumoResposta> listarPorObra(UUID obraId, boolean incluirDesativadas) {
         if (!obraServico.existeObraVisivelPorId(obraId, incluirDesativadas)) {
