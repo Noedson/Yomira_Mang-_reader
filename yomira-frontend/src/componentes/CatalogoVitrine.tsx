@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BotaoExcluirObra } from "@/app/catalogo/BotaoExcluirObra";
 import {
     formatarStatusObra,
     listarGenerosPublicos,
@@ -139,6 +140,7 @@ export async function CatalogoVitrine({
         modoModeracao &&
         (usuario?.papel === "MODERADOR" || usuario?.papel === "ADMINISTRADOR");
     const exigeMotivoModerador = usuario?.papel === "MODERADOR";
+    const ehAdministrador = modoModeracao && usuario?.papel === "ADMINISTRADOR";
 
     let paginaObras: PaginaSpring<ObraResumo> = {
         content: [],
@@ -258,8 +260,8 @@ export async function CatalogoVitrine({
                                     titulo: tituloValido,
                                 })}
                                 className={`rounded-full border px-3.5 py-1 text-xs font-medium transition ${!generoSelecionado
-                                        ? "border-marca bg-marca text-texto-principal"
-                                        : "border-borda bg-fundo text-texto-secundario hover:border-marca/60 hover:text-texto-principal"
+                                    ? "border-marca bg-marca text-texto-principal"
+                                    : "border-borda bg-fundo text-texto-secundario hover:border-marca/60 hover:text-texto-principal"
                                     }`}
                             >
                                 Todos
@@ -278,8 +280,8 @@ export async function CatalogoVitrine({
                                             genero: ativo ? undefined : g.slug,
                                         })}
                                         className={`rounded-full border px-3.5 py-1 text-xs font-medium transition ${ativo
-                                                ? "border-marca bg-marca text-texto-principal"
-                                                : "border-borda bg-fundo text-texto-secundario hover:border-marca/60 hover:text-texto-principal"
+                                            ? "border-marca bg-marca text-texto-principal"
+                                            : "border-borda bg-fundo text-texto-secundario hover:border-marca/60 hover:text-texto-principal"
                                             }`}
                                     >
                                         {g.nome}
@@ -319,8 +321,8 @@ export async function CatalogoVitrine({
                         <article
                             key={obra.id}
                             className={`group relative flex flex-col justify-between rounded-xl border p-2.5 transition ${obra.ativa
-                                    ? "border-borda-sutil bg-superficie hover:border-marca/60 hover:bg-superficie-elevada"
-                                    : "border-perigo/40 bg-superficie/70"
+                                ? "border-borda-sutil bg-superficie hover:border-marca/60 hover:bg-superficie-elevada"
+                                : "border-perigo/40 bg-superficie/70"
                                 }`}
                         >
                             <div>
@@ -353,6 +355,13 @@ export async function CatalogoVitrine({
                                             </Link>
                                         </>
                                     )}
+                                    {ehAdministrador && (
+                                        <BotaoExcluirObra
+                                            obraId={obra.id}
+                                            tituloObra={obra.titulo}
+                                        />
+                                    )}
+
 
                                     <Link
                                         href={`/obras/${obra.id}`}
@@ -375,11 +384,11 @@ export async function CatalogoVitrine({
                                 </Link>
                             </div>
 
-                                <div className="mt-2.5">
-                                    <span className="inline-block rounded-full bg-marca-suave px-2.5 py-0.5 text-[11px] font-medium text-marca-hover">
-                                        {formatarStatusObra(obra.status)}
-                                    </span>
-                                </div>
+                            <div className="mt-2.5">
+                                <span className="inline-block rounded-full bg-marca-suave px-2.5 py-0.5 text-[11px] font-medium text-marca-hover">
+                                    {formatarStatusObra(obra.status)}
+                                </span>
+                            </div>
                         </article>
                     ))}
                 </section>

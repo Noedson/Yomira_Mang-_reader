@@ -635,3 +635,57 @@ export async function acaoNotificarLoteCapitulos(
         return { erro: "Erro ao enviar notificação consolidada." };
     }
 }
+
+export interface ResultadoExclusaoObra {
+    erro?: string;
+    sucesso?: boolean;
+}
+
+export async function acaoExcluirObraDefinitivamente(dados: {
+    obraId: string;
+    motivo?: string;
+}): Promise<ResultadoExclusaoObra> {
+    const [tokenJwt, usuario] = await Promise.all([
+        obterTokenSessao(),
+        obterUsuarioLogado(),
+    ]);
+
+    if (!tokenJwt || !usuario) {
+        return { erro: "Sua sessão expirou. Faça login novamente." };
+    }
+
+    if (usuario.papel !== "ADMINISTRADOR") {
+        return { erro: "Apenas Administradores podem excluir obras definitivamente." };
+    }
+
+    const motivoLimpo = dados.motivo?.trim() ?? "";
+
+    try {
+        await requisitarApiServidor<void>(
+            `/api/v1/catalogo/obras/${encodeURIComponent(dados.obraId)}`,
+            {
+                method: "DELETE",
+                tokenJwt,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(motivoLimpo ? { motivo: motivoLimpo } : {}),
+            },
+        );
+
+        revalidatePath("/");
+        revalidatePath("/catalogo");
+        revalidatePath("/moderacao/gerenciar-catalogo");
+        revalidatePath(`/obras/${dados.obraId}`);
+        revalidatePath("/uploader", "layout");
+
+        return { sucesso: true };
+    } catch (erro) {
+        if (erro instanceof ErroApiYomira) {
+            return {
+                erro:
+                    erro.problema.detail ??
+                    "Não foi possível excluir a obra definitivamente.",
+            };
+        }
+        return { erro: "Erro inesperado ao comunicar com o servidor." };
+    }
+}

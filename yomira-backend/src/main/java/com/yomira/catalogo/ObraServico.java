@@ -353,7 +353,7 @@ public class ObraServico {
                 responsavel.getPapel().name(),
                 responsavel.getPapel() == PapelUsuario.MODERADOR,
                 "EXCLUSAO_OBRA",
-                "A obra " + obra.getTitulo() + " Foi excluida Definifivamenteo pelo " + responsavel.getPapel().name()
+                "A obra " + obra.getTitulo() + " Foi excluida Definifivamenteo pelo " + responsavel.getPapel()
                         + responsavel.getNomeExibicao(),
                 motivo));
         eventPublisher.publishEvent(new EventoObraExcluida(obraId, obra.getUrlCapa()));
