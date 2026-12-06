@@ -71,19 +71,22 @@ function CapaCardCatalogo({ obra }: { obra: ObraResumo }) {
     );
 }
 
-function IconeChaveInglesa() {
+function IconeFerramentas() {
     return (
         <svg
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="1.9"
             strokeLinecap="round"
             strokeLinejoin="round"
             className="h-4 w-4"
             aria-hidden="true"
         >
+            {/* Chave inglesa cruzada com chave de fenda */}
             <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+            <path d="m14.5 14.5 5 5a1.4 1.4 0 0 1-2 2l-5-5" />
+            <path d="M9.5 9.5 4 4l1-2 2 1 5.5 5.5" />
         </svg>
     );
 }
@@ -328,12 +331,24 @@ export async function CatalogoVitrine({
                             <div>
                                 <div className="relative aspect-[2/3] overflow-visible">
                                     {ehModeracaoAtiva && (
-                                        <InterruptorVisibilidadeObra
-                                            obraId={obra.id}
-                                            tituloObra={obra.titulo}
-                                            ativaInicial={obra.ativa}
-                                            exigeMotivo={exigeMotivoModerador}
-                                        />
+                                        <>
+                                            <InterruptorVisibilidadeObra
+                                                obraId={obra.id}
+                                                tituloObra={obra.titulo}
+                                                ativaInicial={obra.ativa}
+                                                exigeMotivo={
+                                                    exigeMotivoModerador
+                                                }
+                                            />
+                                            <Link
+                                                href={`/moderacao/obras?obraId=${obra.id}`}
+                                                title="Gerenciar obra"
+                                                aria-label={`Gerenciar obra ${obra.titulo}`}
+                                                className="absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-borda bg-fundo/85 text-texto-principal shadow-md backdrop-blur-sm transition hover:border-marca hover:bg-marca"
+                                            >
+                                                <IconeFerramentas />
+                                            </Link>
+                                        </>
                                     )}
 
                                     <Link
@@ -363,24 +378,14 @@ export async function CatalogoVitrine({
                                 </span>
 
                                 {ehModeracaoAtiva && (
-                                    <div className="flex items-center gap-1.5">
-                                        <Link
-                                            href={`/moderacao/obras?obraId=${obra.id}`}
-                                            title="Gerenciar obra"
-                                            aria-label={`Gerenciar obra ${obra.titulo}`}
-                                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-borda bg-fundo text-texto-secundario transition hover:border-marca hover:text-texto-principal"
-                                        >
-                                            <IconeChaveInglesa />
-                                        </Link>
-                                        <Link
-                                            href={`/moderacao/paginas?obraId=${obra.id}`}
-                                            title="Revisar páginas"
-                                            aria-label={`Revisar páginas de ${obra.titulo}`}
-                                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-borda bg-fundo text-texto-secundario transition hover:border-acento-ciano hover:text-acento-ciano"
-                                        >
-                                            <IconeFolha />
-                                        </Link>
-                                    </div>
+                                    <Link
+                                        href={`/moderacao/paginas?obraId=${obra.id}`}
+                                        title="Revisar páginas"
+                                        aria-label={`Revisar páginas de ${obra.titulo}`}
+                                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-borda bg-fundo text-texto-secundario transition hover:border-acento-ciano hover:text-acento-ciano"
+                                    >
+                                        <IconeFolha />
+                                    </Link>
                                 )}
                             </div>
                         </article>
