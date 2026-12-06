@@ -78,6 +78,9 @@ public class ConfiguracaoDeSeguranca {
                                                                 .requestMatchers(HttpMethod.PUT,
                                                                                 "/api/v1/catalogo/obras/**")
                                                                 .hasAnyRole("MODERADOR", "ADMINISTRADOR")
+                                                                .requestMatchers(HttpMethod.DELETE,
+                                                                                "/api/v1/catalogo/obras/*")
+                                                                .hasRole("ADMINISTRADOR")
                                                                 // Regras RBAC do Módulo de Capítulos (rotas exclusivas
                                                                 // da Moderação primeiro!)
                                                                 .requestMatchers(HttpMethod.PATCH,

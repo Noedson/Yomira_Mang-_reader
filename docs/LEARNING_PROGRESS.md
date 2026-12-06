@@ -5,7 +5,7 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Backend (`yomira-backend/`):** Migrações `V1`–`V13` ativas; **9 módulos base + MinIO S3 + Redis (Cache & Rate Limit) + Substituição Moderada de Páginas + Desativação/Reativação Auditada de Obras (`V13`)** implementados e validados (`.\mvnw.cmd test` 34/34 verde + Stress Test k6 `1.000 VUs` com `0,00%` erro).
+- **Backend (`yomira-backend/`):** Migrações `V1`–`V13` ativas; **9 módulos base + MinIO S3 + Redis (Cache & Rate Limit) + Substituição Moderada de Páginas + Desativação/Reativação Auditada e Exclusão Definitiva de Obras (`V13`)** implementados e validados (`.\mvnw.cmd test` 36/36 verde + Stress Test k6 `1.000 VUs` com `0,00%` erro).
 - **Frontend (`yomira-frontend/`):** Fundação BFF (`HttpOnly`), `/entrar`, Home (`/`), Catálogo completo (`/catalogo` com busca `>= 3` chars, filtro `#generos`, paginação `<= 20`, interruptor liga/desliga e atalho `✦ Gerenciar obra`), Menu Suspenso por Autoridade (`MenuUsuario.tsx` na `BarraNavegacao`), Detalhes por `UUID` (`/obras/[id]`), Leitor Anti-Scraping em `<canvas>` (`/ler/[capituloId]`) e Área de Publicação/Moderação unificada (`/uploader`, `/uploader/capitulos`, `/uploader/obras` e `/uploader/paginas`) concluídos (`tsc --noEmit` zerado).
 
 ## 🎯 Próxima Tarefa Definida pelo Noedson (Em Ordem de Execução)
@@ -17,6 +17,10 @@
 ---
 
 ## 📅 Últimas Sessões Registradas
+
+### 2026-12-06 — Portal `/moderacao` + Exclusão Definitiva de Obra (`DELETE /obras/{id}` exclusivo `ADMINISTRADOR`)
+- **Backend (`ConfiguracaoDeSeguranca`, `ArmazenamentoObjeto`, `EventoObraExcluida`, `ObraServico`, `ObraController`, `CapituloServico`, `ObraControllerTests`):** Implementado `DELETE /api/v1/catalogo/obras/{id}` restrito a `ADMINISTRADOR` (`204 No Content`), com trilha forense `EXCLUSAO_OBRA` em `logs_auditoria_admin`, cascata PostgreSQL (`ON DELETE CASCADE`) e limpeza de capa + páginas no MinIO desacoplada via `EventoObraExcluida` + `TransactionSynchronization.afterCommit()` (preservando o DAG acíclico). Validado em `ObraControllerTests` (`36/36` verde).
+- **Frontend (`CatalogoVitrine.tsx`, `/catalogo`, `/moderacao/*`, `/uploader/*`):** Extraído componente compartilhado `CatalogoVitrine` deixando `/catalogo` como vitrine pública limpa e criando o portal `/moderacao` (`/moderacao/gerenciar-catalogo` com botões de ação nos cantos da capa, `/moderacao/obras` e `/moderacao/paginas` com `?obraId=`).
 
 ### 2026-12-04 — Publicação em Massa de Capítulos (`/uploader/massa` + Notificação Consolidada + Hotfix & Tuning Paralelo)
 - **Backend (`NotificacoesServico`, `DadosNotificacaoLoteCapitulos`, `CapituloServico`, `CapituloController`, `Capitulo`, `CapituloRepositorio`, `ArmazenamentoObjeto`, `application.properties`):** Adicionado `?notificar=true|false` em `PUT /api/v1/capitulos/{id}/paginas` e `POST /api/v1/capitulos/obras/{obraId}/notificar-lotes` (`UPLOADER+`) disparando **1 única notificação consolidada** por seguidor (`Cap. X ao Y`). Corrigida persistência em `enviarPaginas(..., false)` e implementada retomada idempotente em `cadastrar(...)` para capítulos vazios (`0` páginas). Aplicado tuning de alta performance: cache `ConcurrentHashMap` de `HeadBucket` no S3, `spring.servlet.multipart.file-size-threshold=5MB` em RAM, validação *fail-fast* em memória com leitura única de bytes e upload paralelo ao S3 via Java 21 Virtual Threads (`Semaphore(10)` + compensação de objetos órfãos). Validado em `NotificacoesControllerTests` (`35/35` verde).

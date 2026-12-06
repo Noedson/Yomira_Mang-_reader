@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -145,6 +146,16 @@ public class ObraController {
     private boolean podeVerDesativadas(Usuario usuario) {
         return usuario != null
                 && (usuario.getPapel() == PapelUsuario.MODERADOR || usuario.getPapel() == PapelUsuario.ADMINISTRADOR);
+    }
+
+    @DeleteMapping("{id}")
+    public ResponseEntity<Void> excluirDefinitivamente(
+            @AuthenticationPrincipal Usuario usuarioLogado,
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false) DadosMotivoObra dados) {
+        String motivo = dados != null ? dados.motivo() : null;
+        obraServico.excluirDefinitivamente(usuarioLogado, id, motivo);
+        return ResponseEntity.noContent().build();
     }
 
 }

@@ -13,13 +13,17 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.yomira.administracao.AdministracaoServico;
 import com.yomira.administracao.TipoAcaoAuditoria;
 import com.yomira.catalogo.ObraServico;
+import com.yomira.compartilhado.EventoObraExcluida;
 import com.yomira.compartilhado.armazenamento.ArmazenamentoObjeto;
 import com.yomira.compartilhado.tratamentoDeExcecao.RecursoNaoEncontradoExcecao;
 import com.yomira.compartilhado.tratamentoDeExcecao.RegraDeNegocioExcecao;
@@ -348,6 +352,32 @@ public class CapituloServico {
     }
 
     private record PaginaPreparada(int ordem, String caminhoRelativo, byte[] conteudo, String contentType) {
+    }
+
+    @EventListener
+    public void aoExcluirObra(EventoObraExcluida evento) {
+        List<String> chavesPaginas = capituloRepositorio.findByObraIdOrderByNumeroAsc(evento.obraId())
+                .stream().flatMap(cap -> cap.getPaginas().stream())
+                .map(PaginaCapitulo::getUrlImagem)
+                .toList();
+
+        Runnable limparMidias = () -> {
+            armazenamentoObjeto.removerCapaPorUrl(evento.urlCapa());
+            chavesPaginas.forEach(armazenamentoObjeto::removerPaginaCapitulo);
+        };
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            limparMidias.run();
+                        }
+                    });
+        } else {
+            limparMidias.run();
+        }
+
     }
 
 }

@@ -19,6 +19,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -272,4 +273,45 @@ class ObraControllerTests {
                                 .andExpect(status().isOk());
         }
 
+        @Test
+        void devePermitirExclusaoDefinitivaApenasParaAdministradorComAuditoria() throws Exception {
+                String tokenModerador = gerarToken("mod-exclusao@yomira.com", PapelUsuario.MODERADOR);
+                String tokenAdmin = gerarToken("admin-exclusao@yomira.com", PapelUsuario.ADMINISTRADOR);
+
+                DadoObraResposta obra = obraServico.cadastrar(new DadosCadastroObra(
+                                "Obra Para Excluir",
+                                "Sinopse temporária.",
+                                "Autor Teste",
+                                "Artista Teste",
+                                TipoObra.MANGA,
+                                StatusObra.EM_LANCAMENTO));
+
+                // 1. MODERADOR não pode excluir definitivamente -> 403 Forbidden
+                mockMvc.perform(delete("/api/v1/catalogo/obras/" + obra.id())
+                                .header("Authorization", "Bearer " + tokenModerador))
+                                .andExpect(status().isForbidden());
+
+                // 2. ADMINISTRADOR exclui definitivamente -> 204 No Content
+                String jsonMotivo = """
+                                {
+                                        "motivo": "Obra duplicada cadastrada por engano."
+                                }
+                                """;
+                mockMvc.perform(delete("/api/v1/catalogo/obras/" + obra.id())
+                                .header("Authorization", "Bearer " + tokenAdmin)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(jsonMotivo))
+                                .andExpect(status().isNoContent());
+
+                // 3. Obra não existe mais nem para o ADMINISTRADOR -> 404 Not Found
+                mockMvc.perform(get("/api/v1/catalogo/obras/id/" + obra.id())
+                                .header("Authorization", "Bearer " + tokenAdmin))
+                                .andExpect(status().isNotFound());
+
+                // 4. Trilha forense registrou EXCLUSAO_OBRA
+                mockMvc.perform(get("/api/v1/administracao/auditoria")
+                                .header("Authorization", "Bearer " + tokenAdmin))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.content[0].acao").value("EXCLUSAO_OBRA"));
+        }
 }

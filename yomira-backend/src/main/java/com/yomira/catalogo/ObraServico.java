@@ -1,6 +1,7 @@
 package com.yomira.catalogo;
 
 import com.yomira.compartilhado.EventoAuditoriaModeracao;
+import com.yomira.compartilhado.EventoObraExcluida;
 import com.yomira.identidade.PapelUsuario;
 import com.yomira.identidade.Usuario;
 
@@ -310,7 +311,8 @@ public class ObraServico {
                 responsavel.getPapel().name(),
                 responsavel.getPapel() == PapelUsuario.MODERADOR,
                 "DESATIVACAO_OBRA",
-                "Desativação da obra \"" + obra.getTitulo() + "\" (ID " + obra.getId() + ")",
+                "A obra " + obra.getTitulo() + " Foi desativada pelo " + responsavel.getPapel().name()
+                        + responsavel.getNomeExibicao(),
                 motivo));
 
         obra.desativar();
@@ -332,11 +334,29 @@ public class ObraServico {
                 responsavel.getPapel().name(),
                 responsavel.getPapel() == PapelUsuario.MODERADOR,
                 "REATIVACAO_OBRA",
-                "Reativação da obra \"" + obra.getTitulo() + "\" (ID " + obra.getId() + ")",
+                "A obra " + obra.getTitulo() + " Foi reativada pelo " + responsavel.getPapel().name()
+                        + responsavel.getNomeExibicao(),
                 motivo));
 
         obra.reativar();
         return DadoObraResposta.resposta(obra);
     }
 
+    @Transactional
+    @CacheEvict(value = "obras-por-slug", allEntries = true)
+    public void excluirDefinitivamente(Usuario responsavel, UUID obraId, String motivo) {
+        Obra obra = obraRepositorio.findById(obraId)
+                .orElseThrow(() -> new RecursoNaoEncontradoExcecao("Obra não encontrada no catalogo"));
+
+        eventPublisher.publishEvent(new EventoAuditoriaModeracao(
+                responsavel.getId(),
+                responsavel.getPapel().name(),
+                responsavel.getPapel() == PapelUsuario.MODERADOR,
+                "EXCLUSAO_OBRA",
+                "A obra " + obra.getTitulo() + " Foi excluida Definifivamenteo pelo " + responsavel.getPapel().name()
+                        + responsavel.getNomeExibicao(),
+                motivo));
+        eventPublisher.publishEvent(new EventoObraExcluida(obraId, obra.getUrlCapa()));
+        obraRepositorio.delete(obra);
+    }
 }

@@ -99,6 +99,34 @@ public class ArmazenamentoObjeto {
         }
     }
 
+    public void removerCapaPorUrl(String urlCapa) {
+        if (urlCapa == null || urlCapa.isBlank()) {
+            return;
+        }
+
+        String base = propriedades.urlPublicaCapas().replaceAll("/+$", "/");
+
+        if (!urlCapa.startsWith(base)) {
+            return;
+        }
+
+        String chaveLimpa = removerBarraInicial(urlCapa.substring(base.length()));
+
+        if (chaveLimpa.isBlank()) {
+            return;
+        }
+
+        try {
+            s3Client.deleteObject(
+                    DeleteObjectRequest.builder()
+                            .bucket(propriedades.bucketCapas())
+                            .key(chaveLimpa).build());
+        } catch (SdkException ex) {
+            log.warn("Não foi possivel remover capa {} do bucket {}", chaveLimpa, propriedades.bucketCapas());
+        }
+
+    }
+
     public String gerarUrlAssinadaPagina(String chave) {
         String chaveLimpa = removerBarraInicial(chave);
 
