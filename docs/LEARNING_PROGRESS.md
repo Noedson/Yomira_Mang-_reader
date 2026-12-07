@@ -42,3 +42,28 @@
 ### 2026-12-02 — Redis/Cache, Bucket Policy S3, Leitor `<canvas>` e Revisão Moderada (`V12`)
 - **Backend:** `@EnableCaching` + `@CacheEvict("generos")`, correção de `getRequestURI()` e *fail-open* em `FiltroRatingLimiting`, `PutBucketPolicy` (`s3:GetObject`) automático em `yomira-capas`, segregação `PATCH` (`UPLOADER+` capa vazia) vs `PUT` (`MODERADOR+` substituição) em capas, busca de obra por `UUID` (`GET /obras/id/{id}`) e migração `V12__adicionar_auditoria_substituicao.sql` + rotas `PATCH /{id}/paginas/{ordem}` e `PUT /{id}/paginas/moderacao` auditadas.
 - **Frontend:** Nested Layout em `/uploader`, telas `/uploader/capitulos`, `/uploader/capas`, `/obras/[id]`, Leitor `<canvas>` (`/ler/[capituloId]` + Proxy BFF `/api/leitura/...`) e Leitor de Inspeção e Substituição da Moderação (`/uploader/paginas` com `PainelRevisao.tsx`).
+
+
+---
+
+## 📋 Sessão 07/12/2026 — Concluído & Backlog para Próxima Sessão
+
+### ✅ Concluído em 07/12/2026
+- **Backend:**
+  - Exposição de `/actuator/metrics` e `/actuator/metrics/**` restrita exclusivamente a `ROLE_ADMINISTRADOR` em `ConfiguracaoDeSeguranca.java` + teste automatizado em `AdministracaoControllerTests.java`.
+  - Rate Limit diferenciado por papel em `FiltroRatingLimiting.java` (Visitante por IP `120 req/min`, `LEITOR` por `usuarioId` `120 req/min`, Equipe `UPLOADER`/`MODERADOR`/`ADMINISTRADOR` por `usuarioId` `600 req/min`, executando após `FiltroAutenticacaoJwt`).
+  - Backpressure com `Semaphore(12)` em `ArmazenamentoObjeto.salvarPaginaCapitulo` para evitar `Timeout waiting for connection from pool` / `NoHttpResponseException` no S3/MinIO sob Virtual Threads.
+- **Frontend:**
+  - Área de Administração (`/administracao`) com `MonitorarSistema.tsx` e Route Handler BFF `/api/administracao/metricas` exibindo CPU da Aplicação, CPU do Servidor e Memória JVM com polling a cada 3s.
+  - Uploader em Massa (`/uploader/massa`) redesenhado em grade de cards com progresso real por capítulo (`0% → 100%` via `XMLHttpRequest`), edição inline com ícone de lápis, barra de busca + ordenação (`↑↓`) e scroll interno.
+  - Lista de Capítulos em `/obras/[id]` com barra de busca, ordenação (`↓↑`) e scroll interno estilizado nas cores do Yomira (`.scroll-yomira` em `globals.css`).
+
+### 🚀 Backlog Prioritário (Próxima Sessão)
+1. **Minha Biblioteca (`/biblioteca`):** Estante pessoal do leitor com status (`LENDO`, `PLANEJO_LER`, `CONCLUIDO`, `PAUSADO`, `ABANDONADO`), favoritos e integração na página da obra.
+2. **Sininho de Notificações:** Contador de não lidas na barra de navegação, dropdown/lista de notificações de novos capítulos para seguidores da obra e ação de marcar como lida (individual e em lote).
+3. **Nota Média da Obra (0 a 5 estrelas):** Exibição da nota média e avaliações/comentários dos leitores na página da obra.
+4. **Histórico de Leitura do Usuário:** Tela/seção listando as obras e últimos capítulos lidos ordenados por `atualizadoEm DESC`.
+5. **Meu Perfil (`/perfil`):** Página pessoal do usuário (consumindo `/api/v1/identidade/usuario/meuPerfil`).
+6. **Sistema de Títulos (Gamificação):**
+   - Cadastro e concessão de títulos exclusivamente pelo **Administrador** (nome, cor/estilo, ícone).
+   - No **Meu Perfil**, visualização dos títulos desbloqueados com botões **Equipar / Desequipar título atual**, exibindo o título equipado como badge abaixo do nome do usuário.
