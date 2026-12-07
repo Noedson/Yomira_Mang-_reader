@@ -36,7 +36,8 @@ public class ConfiguracaoDeSeguranca {
                         AdministracaoServico administracaoServico,
                         StringRedisTemplate redisTemplate,
                         @Value("${yomira.seguranca.rate-limit.ativo:true}") boolean rateLimitAtivo,
-                        @Value("${yomira.seguranca.rate-limit.requisicoes-por-minuto:120}") long limitePorMinuto)
+                        @Value("${yomira.seguranca.rate-limit.requisicoes-por-minuto:120}") long limitePorMinuto,
+                        @Value("${yomira.seguranca.rate-limit.requisicoes-por-minuto-equipe:600}") long limitePorMinutoEquipe)
                         throws Exception {
                 http.csrf(csrf -> csrf.disable())
                                 .sessionManagement(
@@ -45,6 +46,9 @@ public class ConfiguracaoDeSeguranca {
                                                 autorizacao -> autorizacao
                                                                 .requestMatchers(HttpMethod.GET, "/actuator/health")
                                                                 .permitAll()
+                                                                .requestMatchers(HttpMethod.GET, "/actuator/metrics",
+                                                                                "/actuator/metrics/**")
+                                                                .hasRole("ADMINISTRADOR")
                                                                 .requestMatchers(HttpMethod.POST,
                                                                                 "/api/v1/identidade/usuario")
                                                                 .permitAll()
@@ -121,9 +125,9 @@ public class ConfiguracaoDeSeguranca {
                                                                 .anyRequest()
                                                                 .authenticated())
                                 .addFilterBefore(filtroAutenticacaoJwt, UsernamePasswordAuthenticationFilter.class)
-                                .addFilterBefore(
+                                .addFilterAfter(
                                                 new FiltroRatingLimiting(redisTemplate, rateLimitAtivo,
-                                                                limitePorMinuto),
+                                                                limitePorMinuto, limitePorMinutoEquipe),
                                                 FiltroAutenticacaoJwt.class)
                                 .addFilterAfter(new FiltroModoPlataforma(administracaoServico),
                                                 FiltroAutenticacaoJwt.class);

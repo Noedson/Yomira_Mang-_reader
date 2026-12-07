@@ -82,3 +82,26 @@ select,
 textarea {
   font: inherit;
 }
+
+.scroll-yomira {
+  scrollbar-width: thin;
+  scrollbar-color: var(--marca) var(--superficie);
+}
+
+.scroll-yomira::-webkit-scrollbar {
+  width: 8px;
+}
+
+.scroll-yomira::-webkit-scrollbar-track {
+  background: var(--superficie);
+  border-radius: 9999px;
+}
+
+.scroll-yomira::-webkit-scrollbar-thumb {
+  background: var(--marca);
+  border-radius: 9999px;
+}
+
+.scroll-yomira::-webkit-scrollbar-thumb:hover {
+  background: var(--marca-hover);
+}

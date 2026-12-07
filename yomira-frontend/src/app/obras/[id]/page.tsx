@@ -1,3 +1,4 @@
+import { ListaCapitulosObra } from "./ListarCapituloObra";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -187,30 +188,7 @@ async function ConteudoDetalhesObra({ params }: PropriedadesPaginaObra) {
                         Nenhum capítulo com páginas publicado nesta obra ainda.
                     </div>
                 ) : (
-                    <ul className="mt-5 divide-y divide-borda-sutil overflow-hidden rounded-2xl border border-borda-sutil bg-superficie">
-                        {capitulos.map((cap) => (
-                            <li key={cap.id}>
-                                <Link
-                                    href={`/ler/${cap.id}`}
-                                    className="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-superficie-elevada"
-                                >
-                                    <div>
-                                        <span className="font-semibold text-texto-principal">
-                                            Capítulo {cap.numero}
-                                        </span>
-                                        {cap.titulo && (
-                                            <span className="ml-2 text-sm text-texto-secundario">
-                                                — {cap.titulo}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <span className="text-xs font-medium text-marca-hover">
-                                        Ler agora →
-                                    </span>
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
+                    <ListaCapitulosObra capitulos={capitulos} />
                 )}
             </section>
         </main>

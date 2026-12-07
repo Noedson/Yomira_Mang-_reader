@@ -18,6 +18,7 @@ interface ItemFilaCapitulo {
     arquivos: File[];
     status: StatusItem;
     mensagem?: string;
+    progresso: number;
 }
 
 interface PropriedadesFormularioMassa {
@@ -37,6 +38,34 @@ function ordenarNatural(a: string, b: string): number {
     return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 }
 
+function enviarCapituloComProgresso(
+    formData: FormData,
+    aoProgredir: (percentual: number) => void,
+): Promise<ResultadoItemLote> {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/uploader");
+
+        xhr.upload.onprogress = (evento) => {
+            if (evento.lengthComputable && evento.total > 0) {
+                const pct = Math.round((evento.loaded / evento.total) * 100);
+                aoProgredir(Math.min(99, pct));
+            }
+        };
+
+        xhr.onload = () => {
+            try {
+                resolve(JSON.parse(xhr.responseText) as ResultadoItemLote);
+            } catch {
+                reject(new Error("Resposta inválida do servidor."));
+            }
+        };
+
+        xhr.onerror = () => reject(new Error("Falha de conexão."));
+        xhr.send(formData);
+    });
+}
+
 export function FormularioPublicacaoEmMassa({
     obras,
     obraInicialId,
@@ -49,6 +78,13 @@ export function FormularioPublicacaoEmMassa({
     const [fila, setFila] = useState<ItemFilaCapitulo[]>([]);
     const [publicando, setPublicando] = useState(false);
     const [resumoNotificacao, setResumoNotificacao] = useState<string | null>(null);
+    const obraSelecionada = obras.find((o) => o.id === obraId);
+    const [editandoId, setEditandoId] = useState<string | null>(null);
+    const [busca, setBusca] = useState("");
+    const [ordemCrescente, setOrdemCrescente] = useState(true);
+    const pendentes = fila.filter(
+        (i) => i.status === "aguardando" || i.status === "erro",
+    ).length;
 
     const inputPastaRef = useRef<HTMLInputElement>(null);
     const pararRef = useRef(false);
@@ -172,23 +208,15 @@ export function FormularioPublicacaoEmMassa({
                 }
 
                 try {
-                    const resposta = await fetch("/api/uploader", {
-                        method: "POST",
-                        body: formData,
-                    });
-                    const resultado = (await resposta.json()) as ResultadoItemLote;
+                    const resultado = await enviarCapituloComProgresso(formData, (pct) =>
+                        atualizarItem(item.idLocal, { progresso: pct }),
+                    );
 
                     atualizarItem(item.idLocal, {
                         status: resultado.status,
                         mensagem: resultado.mensagem,
+                        progresso: resultado.status === "publicado" ? 100 : item.progresso,
                     });
-
-                    if (resultado.status === "publicado") {
-                        const numeroVal = Number(item.numero.trim().replace(",", "."));
-                        if (!Number.isNaN(numeroVal)) {
-                            numerosPublicados.push(numeroVal);
-                        }
-                    }
                 } catch {
                     atualizarItem(item.idLocal, {
                         status: "erro",
@@ -228,6 +256,21 @@ export function FormularioPublicacaoEmMassa({
     const erros = fila.filter((i) => i.status === "erro").length;
     const concluidos = publicados + duplicados + erros;
     const percentual = total > 0 ? Math.round((concluidos / total) * 100) : 0;
+
+    const termo = busca.trim().toLowerCase();
+    const filaVisivel = fila
+        .filter((item) => {
+            if (!termo) return true;
+            return (
+                item.numero.toLowerCase().includes(termo) ||
+                item.titulo.toLowerCase().includes(termo) ||
+                item.origem.toLowerCase().includes(termo)
+            );
+        })
+        .sort((a, b) => {
+            const cmp = ordenarNatural(a.numero || a.origem, b.numero || b.origem);
+            return ordemCrescente ? cmp : -cmp;
+        });
 
     return (
         <div className="space-y-6">
@@ -276,6 +319,38 @@ export function FormularioPublicacaoEmMassa({
                 >
                     + Adicionar capítulo manual
                 </button>
+                {/* Botões de disparo */}
+                {fila.length > 0 && !publicando && (
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => iniciarPublicacao(false)}
+                            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
+                        >
+                            Iniciar publicação ({pendentes})
+                        </button>
+                        {erros > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => iniciarPublicacao(true)}
+                                className="rounded-lg border border-borda-sutil bg-superficie px-4 py-2 text-sm font-medium text-texto-principal transition hover:bg-superficie-elevada"
+                            >
+                                Tentar novamente ({erros})
+                            </button>
+                        )}
+                    </>
+                )}
+                {publicando && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            pararRef.current = true;
+                        }}
+                        className="rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/20"
+                    >
+                        Parar publicação
+                    </button>
+                )}
                 {fila.length > 0 && !publicando && (
                     <button
                         type="button"
@@ -315,133 +390,213 @@ export function FormularioPublicacaoEmMassa({
                 </div>
             )}
 
-            {/* Lista da fila */}
+
+            {/* Grade de capítulos lado a lado */}
             {fila.length > 0 && (
-                <div className="space-y-2.5">
-                    {fila.map((item) => (
-                        <div
-                            key={item.idLocal}
-                            className="flex flex-col gap-3 rounded-xl border border-borda-sutil bg-superficie p-3.5 sm:flex-row sm:items-center"
-                        >
-                            <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
-                                <input
-                                    type="text"
-                                    placeholder="Nº (ex: 1 ou 10.5)"
-                                    value={item.numero}
-                                    disabled={publicando || item.status === "publicado"}
-                                    onChange={(e) =>
-                                        atualizarItem(item.idLocal, { numero: e.target.value })
-                                    }
-                                    className="rounded-lg border border-borda-sutil bg-fundo px-3 py-1.5 text-sm text-texto-principal"
-                                />
-                                <input
-                                    type="text"
-                                    placeholder="Título opcional"
-                                    value={item.titulo}
-                                    disabled={publicando || item.status === "publicado"}
-                                    onChange={(e) =>
-                                        atualizarItem(item.idLocal, { titulo: e.target.value })
-                                    }
-                                    className="rounded-lg border border-borda-sutil bg-fundo px-3 py-1.5 text-sm text-texto-principal sm:col-span-2"
-                                />
-                            </div>
-
-                            <div className="flex items-center gap-3 text-xs">
-                                {item.origem === "Manual" ? (
-                                    <label className="cursor-pointer rounded-md border border-borda-sutil px-2.5 py-1 text-texto-secundario hover:text-texto-principal">
-                                        {item.arquivos.length > 0
-                                            ? `${item.arquivos.length} págs.`
-                                            : "Escolher imagens"}
-                                        <input
-                                            type="file"
-                                            multiple
-                                            accept="image/png,image/jpeg,image/webp"
-                                            disabled={publicando || item.status === "publicado"}
-                                            onChange={(e) =>
-                                                aoSelecionarArquivosManuais(item.idLocal, e)
-                                            }
-                                            className="hidden"
-                                        />
-                                    </label>
-                                ) : (
-                                    <span className="text-texto-suave">
-                                        {item.origem} ({item.arquivos.length} págs.)
-                                    </span>
-                                )}
-
-                                <span
-                                    className={
-                                        item.status === "publicado"
-                                            ? "font-medium text-emerald-500"
-                                            : item.status === "duplicado"
-                                                ? "font-medium text-amber-500"
-                                                : item.status === "erro"
-                                                    ? "font-medium text-red-500"
-                                                    : "text-texto-suave"
-                                    }
-                                >
-                                    {item.mensagem ??
-                                        (item.status === "aguardando" ? "Aguardando" : item.status)}
-                                </span>
-
-                                {!publicando && item.status !== "publicado" && (
-                                    <button
-                                        type="button"
-                                        onClick={() => removerItem(item.idLocal)}
-                                        className="text-texto-suave hover:text-red-500"
-                                    >
-                                        ✕
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            {/* Botões de disparo */}
-            {fila.length > 0 && (
-                <div className="flex flex-wrap items-center gap-3">
-                    {!publicando ? (
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => iniciarPublicacao(false)}
-                                className="rounded-lg bg-marca px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
-                            >
-                                Iniciar publicação ({fila.filter((i) => i.status === "aguardando" || i.status === "erro").length})
-                            </button>
-                            {erros > 0 && (
-                                <button
-                                    type="button"
-                                    onClick={() => iniciarPublicacao(true)}
-                                    className="rounded-lg border border-borda-sutil px-4 py-2.5 text-sm font-medium text-texto-principal hover:bg-superficie-elevada"
-                                >
-                                    Tentar novamente ({erros} com erro)
-                                </button>
-                            )}
-                            {publicados > 0 && obraId && (
-                                <Link
-                                    href={`/obras/${obraId}`}
-                                    className="ml-auto text-sm font-medium text-marca underline"
-                                >
-                                    Ver obra publicada →
-                                </Link>
-                            )}
-                        </>
-                    ) : (
+                <div className="space-y-3">
+                    {/* Barra de busca + ordenação */}
+                    <div className="flex items-center gap-2">
+                        <input
+                            type="search"
+                            value={busca}
+                            onChange={(e) => setBusca(e.target.value)}
+                            placeholder="Pesquisar capítulo por número ou título..."
+                            className="w-full rounded-full border border-borda-sutil bg-superficie px-4 py-2 text-sm text-texto-principal placeholder:text-texto-suave focus:border-marca focus:outline-none"
+                        />
                         <button
                             type="button"
-                            onClick={() => {
-                                pararRef.current = true;
-                            }}
-                            className="rounded-lg border border-red-500/40 px-4 py-2.5 text-sm font-medium text-red-500 hover:bg-red-500/10"
+                            onClick={() => setOrdemCrescente((v) => !v)}
+                            title={ordemCrescente ? "Ordem crescente (clique para inverter)" : "Ordem decrescente (clique para inverter)"}
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-borda-sutil bg-superficie text-sm text-texto-principal transition hover:bg-superficie-elevada"
                         >
-                            Interromper após capítulo atual
+                            {ordemCrescente ? "↑↓" : "↓↑"}
                         </button>
-                    )}
+                    </div>
+
+                    {/* Container com Scroll Interno */}
+                    <div className="max-h-[620px] overflow-y-auto pr-2">
+                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                            {filaVisivel.map((item) => {
+                        const editavel = !publicando && item.status !== "publicado";
+                        const estaEditando = editandoId === item.idLocal;
+
+                        return (
+                            <div
+                                key={item.idLocal}
+                                className="flex flex-col overflow-hidden rounded-2xl border border-borda-sutil bg-superficie"
+                            >
+                                {/* Área visual do card (estilo capa) */}
+                                <div className="relative aspect-[3/4] w-full overflow-hidden bg-superficie-elevada">
+                                    {obraSelecionada?.urlCapa && (
+                                        <img
+                                            src={obraSelecionada.urlCapa}
+                                            alt={obraSelecionada.titulo}
+                                            className="h-full w-full object-cover opacity-80"
+                                        />
+                                    )}
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />
+
+                                    {/* Canto superior esquerdo: status / progresso */}
+                                    <span
+                                        className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-sm ${item.status === "publicado"
+                                            ? "bg-emerald-500/80 text-white"
+                                            : item.status === "enviando"
+                                                ? "bg-marca/90 text-white"
+                                                : item.status === "duplicado"
+                                                    ? "bg-amber-500/80 text-black"
+                                                    : item.status === "erro"
+                                                        ? "bg-red-500/85 text-white"
+                                                        : "bg-black/60 text-zinc-200"
+                                            }`}
+                                    >
+                                        {item.status === "enviando"
+                                            ? `${item.progresso}%`
+                                            : item.status === "publicado"
+                                                ? "100% ✓"
+                                                : item.status === "duplicado"
+                                                    ? "Pulado"
+                                                    : item.status === "erro"
+                                                        ? "Erro"
+                                                        : "Aguardando"}
+                                    </span>
+
+                                    {/* Canto superior direito: remover */}
+                                    {editavel && (
+                                        <button
+                                            type="button"
+                                            onClick={() => removerItem(item.idLocal)}
+                                            title="Remover capítulo da fila"
+                                            className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-xs text-zinc-200 backdrop-blur-sm transition hover:bg-red-500/80 hover:text-white"
+                                        >
+                                            ✕
+                                        </button>
+                                    )}
+
+                                    {/* Canto inferior esquerdo: número do capítulo */}
+                                    <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
+                                        Cap. {item.numero || "?"}
+                                    </span>
+
+                                    {/* Canto inferior direito: ícone de lápis para editar título */}
+                                    {editavel && (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setEditandoId(estaEditando ? null : item.idLocal)
+                                            }
+                                            title="Editar título e número"
+                                            className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/75 text-zinc-100 backdrop-blur-sm transition hover:bg-marca"
+                                        >
+                                            <svg
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                className="h-4 w-4"
+                                            >
+                                                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                                                <path d="m15 5 4 4" />
+                                            </svg>
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* Barra fina de progresso individual */}
+                                <div className="h-1 w-full bg-superficie-elevada">
+                                    <div
+                                        className={`h-full transition-all duration-200 ${item.status === "erro"
+                                            ? "bg-red-500"
+                                            : item.status === "publicado"
+                                                ? "bg-emerald-500"
+                                                : "bg-marca"
+                                            }`}
+                                        style={{ width: `${item.progresso}%` }}
+                                    />
+                                </div>
+
+                                {/* Rodapé do card */}
+                                <div className="flex flex-1 flex-col gap-1.5 p-3">
+                                    {estaEditando ? (
+                                        <div className="space-y-1.5">
+                                            <input
+                                                type="text"
+                                                placeholder="Nº (ex: 10.5)"
+                                                value={item.numero}
+                                                onChange={(e) =>
+                                                    atualizarItem(item.idLocal, {
+                                                        numero: e.target.value,
+                                                    })
+                                                }
+                                                className="w-full rounded-md border border-borda-sutil bg-fundo px-2 py-1 text-xs text-texto-principal"
+                                            />
+                                            <input
+                                                type="text"
+                                                placeholder="Título opcional"
+                                                value={item.titulo}
+                                                onChange={(e) =>
+                                                    atualizarItem(item.idLocal, {
+                                                        titulo: e.target.value,
+                                                    })
+                                                }
+                                                className="w-full rounded-md border border-borda-sutil bg-fundo px-2 py-1 text-xs text-texto-principal"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditandoId(null)}
+                                                className="w-full rounded-md bg-marca py-1 text-xs font-medium text-white"
+                                            >
+                                                OK
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <p
+                                                className="truncate text-xs font-medium text-texto-principal"
+                                                title={item.titulo || item.origem}
+                                            >
+                                                {item.titulo || item.origem}
+                                            </p>
+                                            {item.origem === "Manual" ? (
+                                                <label className="cursor-pointer text-[11px] text-acento-ciano hover:underline">
+                                                    {item.arquivos.length > 0
+                                                        ? `${item.arquivos.length} págs.`
+                                                        : "Escolher imagens"}
+                                                    <input
+                                                        type="file"
+                                                        multiple
+                                                        accept="image/png,image/jpeg,image/webp"
+                                                        disabled={!editavel}
+                                                        onChange={(e) =>
+                                                            aoSelecionarArquivosManuais(item.idLocal, e)
+                                                        }
+                                                        className="hidden"
+                                                    />
+                                                </label>
+                                            ) : (
+                                                <p className="text-[11px] text-texto-suave">
+                                                    {item.arquivos.length} págs.
+                                                </p>
+                                            )}
+                                            {item.status === "erro" && item.mensagem && (
+                                                <p className="line-clamp-2 text-[11px] text-red-400">
+                                                    {item.mensagem}
+                                                </p>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
+                        </div>
+                    </div>
                 </div>
             )}
+
+
         </div>
     );
 }

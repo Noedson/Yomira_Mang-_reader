@@ -225,4 +225,41 @@ class AdministracaoControllerTests {
                                 .andExpect(jsonPath("$.modoOperacao").value("LIVRE"));
         }
 
+        @Test
+        void deveRestringirMetricasDoActuatorApenasParaAdministrador() throws Exception {
+                ContaTeste leitor = criarContaComPapel("Leitor Metrica", "leitor.metrica@yomira.com",
+                                PapelUsuario.LEITOR);
+                ContaTeste moderador = criarContaComPapel("Mod Metrica", "mod.metrica@yomira.com",
+                                PapelUsuario.MODERADOR);
+                ContaTeste admin = criarContaComPapel("Admin Metrica", "admin.metrica@yomira.com",
+                                PapelUsuario.ADMINISTRADOR);
+
+                // 1. Visitante não autenticado recebe 403
+                mockMvc.perform(get("/actuator/metrics"))
+                                .andExpect(status().isForbidden());
+                mockMvc.perform(get("/actuator/metrics/process.cpu.usage"))
+                                .andExpect(status().isForbidden());
+
+                // 2. LEITOR e MODERADOR recebem 403
+                mockMvc.perform(get("/actuator/metrics/process.cpu.usage")
+                                .header("Authorization", "Bearer " + leitor.token()))
+                                .andExpect(status().isForbidden());
+                mockMvc.perform(get("/actuator/metrics/process.cpu.usage")
+                                .header("Authorization", "Bearer " + moderador.token()))
+                                .andExpect(status().isForbidden());
+
+                // 3. ADMINISTRADOR acessa CPU e Memória com 200 OK
+                mockMvc.perform(get("/actuator/metrics/process.cpu.usage")
+                                .header("Authorization", "Bearer " + admin.token()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.name").value("process.cpu.usage"))
+                                .andExpect(jsonPath("$.measurements[0].value").isNumber());
+
+                mockMvc.perform(get("/actuator/metrics/jvm.memory.used")
+                                .header("Authorization", "Bearer " + admin.token()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.name").value("jvm.memory.used"))
+                                .andExpect(jsonPath("$.measurements[0].value").isNumber());
+        }
+
 }

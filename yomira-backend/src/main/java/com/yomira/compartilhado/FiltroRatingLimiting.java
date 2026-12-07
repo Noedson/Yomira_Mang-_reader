@@ -3,13 +3,18 @@ package com.yomira.compartilhado;
 import java.io.IOException;
 import java.time.Duration;
 
+import org.springframework.security.core.Authentication;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
+
+import com.yomira.identidade.PapelUsuario;
+import com.yomira.identidade.Usuario;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -23,11 +28,14 @@ class FiltroRatingLimiting extends OncePerRequestFilter {
     private final StringRedisTemplate redisTemplate;
     private final boolean ativo;
     private final long limitePorMinuto;
+    private final long limitePorMinutoEquipe;
 
-    FiltroRatingLimiting(StringRedisTemplate redisTemplate, boolean ativo, long limitePorMinuto) {
+    FiltroRatingLimiting(StringRedisTemplate redisTemplate, boolean ativo, long limitePorMinuto,
+            long limitePorMinutoEquipe) {
         this.redisTemplate = redisTemplate;
         this.ativo = ativo;
         this.limitePorMinuto = limitePorMinuto;
+        this.limitePorMinutoEquipe = limitePorMinutoEquipe;
     }
 
     @Override
@@ -41,7 +49,19 @@ class FiltroRatingLimiting extends OncePerRequestFilter {
             return;
         }
 
-        String chave = "yomira:ratelimit:" + request.getRemoteAddr();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String chave;
+        long limiteAplicavel;
+
+        if (auth != null && auth.getPrincipal() instanceof Usuario usuario) {
+            chave = "yomira:ratelimit:usuario:" + usuario.getId();
+            limiteAplicavel = (usuario.getPapel() == PapelUsuario.LEITOR)
+                    ? limitePorMinuto
+                    : limitePorMinutoEquipe;
+        } else {
+            chave = "yomira:ratelimit:ip:" + request.getRemoteAddr();
+            limiteAplicavel = limitePorMinuto;
+        }
 
         try {
             Long contador = redisTemplate.opsForValue().increment(chave);
@@ -50,7 +70,7 @@ class FiltroRatingLimiting extends OncePerRequestFilter {
                 redisTemplate.expire(chave, Duration.ofMinutes(1));
             }
 
-            if (contador != null && contador > limitePorMinuto) {
+            if (contador != null && contador > limiteAplicavel) {
                 response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
                 response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
                 response.setCharacterEncoding("UTF-8");

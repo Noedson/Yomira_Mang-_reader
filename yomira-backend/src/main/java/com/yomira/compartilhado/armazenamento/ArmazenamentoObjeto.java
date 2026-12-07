@@ -24,6 +24,7 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 
 @Service
 public class ArmazenamentoObjeto {
@@ -36,6 +37,7 @@ public class ArmazenamentoObjeto {
     private final PropriedadesArmazenamento propriedades;
     private volatile boolean politicaPublicaCapasAplicada = false;
     private final Set<String> bucketsVerificados = ConcurrentHashMap.newKeySet();
+    private final Semaphore semaforoUpload = new Semaphore(12);
 
     public ArmazenamentoObjeto(S3Client s3Client, S3Presigner s3Presigner, PropriedadesArmazenamento propriedades) {
         this.s3Client = s3Client;
@@ -73,13 +75,26 @@ public class ArmazenamentoObjeto {
         String chaveLimpa = removerBarraInicial(chave);
         garantirBucketExiste(propriedades.bucketCapitulos());
 
-        s3Client.putObject(
-                PutObjectRequest.builder()
-                        .bucket(propriedades.bucketCapitulos())
-                        .key(chaveLimpa)
-                        .contentType(contentType)
-                        .build(),
-                RequestBody.fromBytes(conteudo));
+        try {
+            semaforoUpload.acquire();
+            try {
+                s3Client.putObject(
+                        PutObjectRequest.builder()
+                                .bucket(propriedades.bucketCapitulos())
+                                .key(chaveLimpa)
+                                .contentType(contentType)
+                                .build(),
+                        RequestBody.fromBytes(conteudo));
+            } finally {
+                semaforoUpload.release();
+            }
+        } catch (InterruptedException ex) {
+
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Uploade de pagina interrompida");
+
+        }
+
     }
 
     public void removerPaginaCapitulo(String chave) {
