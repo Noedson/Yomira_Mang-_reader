@@ -1,8 +1,15 @@
 import Link from "next/link";
-import { obterUsuarioLogado } from "@/infraestrutura/autenticacao/sessao";
+import { obterTokenSessao, obterUsuarioLogado } from "@/infraestrutura/autenticacao/sessao";
 import { MenuUsuario } from "./MenuUsuario";
+import { SinoNotificacoes } from "./SinoNotificacoes";
+import { contarNotificacoesNaoLidas, listarMinhasNotificacoes } from "@/infraestrutura/notificacoes/notificacoesApi";
 export async function BarraNavegacao() {
     const usuario = await obterUsuarioLogado();
+    const tokenJwt = usuario ? await obterTokenSessao() : undefined;
+    const [notificacoes, naoLidas] = usuario && tokenJwt ? await Promise.all([
+        listarMinhasNotificacoes(tokenJwt),
+        contarNotificacoesNaoLidas(tokenJwt),]
+    ) : [[], 0];
 
     return (
         <header className="sticky top-0 z-40 border-b border-borda-sutil bg-fundo/85 backdrop-blur-md" >
@@ -43,7 +50,13 @@ export async function BarraNavegacao() {
 
                     {
                         usuario ? (
-                            <MenuUsuario usuario={usuario} />
+                            <>
+                                <SinoNotificacoes
+                                    notificacoesIniciais={notificacoes}
+                                    naoLidasInicial={naoLidas}
+                                />
+                                <MenuUsuario usuario={usuario} />
+                            </>
                         ) : (
                             <Link
                                 href="/entrar"

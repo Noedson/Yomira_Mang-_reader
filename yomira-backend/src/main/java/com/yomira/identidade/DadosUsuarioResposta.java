@@ -13,6 +13,8 @@ public record DadosUsuarioResposta(
         String nomeExibicao,
         String email,
         PapelUsuario papel,
+        boolean ativo,
+        Instant apoiadorAte,
         Instant criadoEm) {
     /**
      * métodos fabrica para converter a entidade Usuario em um DTO seguro de
@@ -25,6 +27,8 @@ public record DadosUsuarioResposta(
                 usuario.getNomeExibicao(),
                 usuario.getEmail(),
                 usuario.getPapel(),
+                usuario.isAtivo(),
+                usuario.getApoiadorAte(),
                 usuario.getCriadoEm());
     }
 }
