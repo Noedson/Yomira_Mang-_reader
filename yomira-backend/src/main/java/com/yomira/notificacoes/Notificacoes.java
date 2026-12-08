@@ -30,12 +30,20 @@ public class Notificacoes extends EntidadeBase {
     @Column(name = "lida", nullable = false)
     private boolean lida = false;
 
+    @Column(name = "capitulo_id", updatable = false)
+    private UUID capituloId;
+
     protected Notificacoes() {
     }
 
     public Notificacoes(UUID usuarioId, UUID obraId, TipoNotificacao tipo, String mensagem) {
+        this(usuarioId, obraId, null, tipo, mensagem);
+    }
+
+    public Notificacoes(UUID usuarioId, UUID obraId, UUID capituloId, TipoNotificacao tipo, String mensagem) {
         this.usuarioId = usuarioId;
         this.obraId = obraId;
+        this.capituloId = capituloId;
         this.tipo = tipo;
         this.mensagem = mensagem;
         this.lida = false;
@@ -63,6 +71,10 @@ public class Notificacoes extends EntidadeBase {
 
     public boolean isLida() {
         return lida;
+    }
+
+    public UUID getCapituloId() {
+        return capituloId;
     }
 
 }

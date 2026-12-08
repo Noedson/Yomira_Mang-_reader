@@ -5,6 +5,7 @@ import { requisitarApiServidor } from "../api/clienteServidor";
 export interface NotificacaoResumo {
     id: string;
     obraId: string;
+    capituloId: string | null;
     tituloObra: string | null;
     slugObra: string | null;
     urlCapa: string | null;

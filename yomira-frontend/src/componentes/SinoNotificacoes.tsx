@@ -22,6 +22,20 @@ function formatarDataCurta(dataIso: string): string {
     }).format(new Date(dataIso));
 }
 
+function limparPrefixoTitulo(
+    mensagem: string,
+    tituloObra: string | null,
+): string {
+    if (!tituloObra) return mensagem;
+    const prefixos = [`[${tituloObra}]`, `[ ${tituloObra} ]`];
+    for (const prefixo of prefixos) {
+        if (mensagem.startsWith(prefixo)) {
+            return mensagem.slice(prefixo.length).trimStart();
+        }
+    }
+    return mensagem;
+}
+
 export function SinoNotificacoes({
     notificacoesIniciais,
     naoLidasInicial,
@@ -32,6 +46,11 @@ export function SinoNotificacoes({
     const [naoLidas, setNaoLidas] = useState(naoLidasInicial);
     const [pendente, iniciarTransicao] = useTransition();
     const containerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        setNotificacoes(notificacoesIniciais);
+        setNaoLidas(naoLidasInicial);
+    }, [notificacoesIniciais, naoLidasInicial]);
 
     useEffect(() => {
         if (!aberto) return;
@@ -142,7 +161,11 @@ export function SinoNotificacoes({
                             {notificacoes.map((notificacao) => (
                                 <li key={notificacao.id}>
                                     <Link
-                                        href={`/obras/${notificacao.obraId}`}
+                                        href={
+                                            notificacao.capituloId
+                                                ? `/ler/${notificacao.capituloId}`
+                                                : `/obras/${notificacao.obraId}`
+                                        }
                                         onClick={() => {
                                             if (!notificacao.lida) {
                                                 marcarUmaComoLida(
@@ -152,8 +175,8 @@ export function SinoNotificacoes({
                                             setAberto(false);
                                         }}
                                         className={`flex items-start gap-3 px-4 py-3 transition hover:bg-superficie-elevada ${notificacao.lida
-                                                ? "opacity-70"
-                                                : "bg-marca-suave/20"
+                                            ? "opacity-70"
+                                            : "bg-marca-suave/20"
                                             }`}
                                     >
                                         {notificacao.urlCapa ? (
@@ -183,7 +206,10 @@ export function SinoNotificacoes({
                                                 </p>
                                             </div>
                                             <p className="mt-0.5 line-clamp-2 text-xs text-texto-secundario">
-                                                {notificacao.mensagem}
+                                                {limparPrefixoTitulo(
+                                                    notificacao.mensagem,
+                                                    notificacao.tituloObra,
+                                                )}
                                             </p>
                                             <p className="mt-1 text-[11px] text-texto-suave">
                                                 {formatarDataCurta(
