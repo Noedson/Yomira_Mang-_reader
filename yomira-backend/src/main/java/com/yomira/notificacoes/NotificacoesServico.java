@@ -33,7 +33,8 @@ public class NotificacoesServico {
         }
 
         @Transactional
-        public void notificarNovoCapitulo(UUID obraId, BigDecimal numeroCapitulo, String tituloCapitulo) {
+        public void notificarNovoCapitulo(UUID obraId, UUID capituloId, BigDecimal numeroCapitulo,
+                        String tituloCapitulo) {
                 List<UUID> seguidores = bibliotecaServico.listarUsuarioQueAcompanhaObra(obraId);
                 if (seguidores.isEmpty()) {
                         return;
@@ -47,8 +48,8 @@ public class NotificacoesServico {
                                 : "[" + obra.titulo() + "] Novo capítulo " + numeroFormatado + " disponível!";
 
                 List<Notificacoes> novasNotificacoes = seguidores.stream()
-                                .map(seguidorId -> new Notificacoes(seguidorId, obraId, TipoNotificacao.NOVO_CAPITULO,
-                                                mensagem))
+                                .map(seguidorId -> new Notificacoes(seguidorId, obraId, capituloId,
+                                                TipoNotificacao.NOVO_CAPITULO, mensagem))
                                 .toList();
 
                 notificacoesRepositorio.saveAll(novasNotificacoes);
@@ -57,6 +58,7 @@ public class NotificacoesServico {
         @Transactional
         public void notificarNovosCapitulosEmMassa(
                         UUID obraId,
+                        UUID capituloId,
                         int quantidade,
                         BigDecimal numeroInicial,
                         BigDecimal numeroFinal) {
@@ -80,8 +82,8 @@ public class NotificacoesServico {
                                                 + inicioFormato + " ao " + fimFormatado + ")";
 
                 List<Notificacoes> novasNotificacoes = seguidores.stream()
-                                .map(seguidorId -> new Notificacoes(seguidorId, obraId, TipoNotificacao.NOVO_CAPITULO,
-                                                mensagem))
+                                .map(seguidorId -> new Notificacoes(seguidorId, obraId, capituloId,
+                                                TipoNotificacao.NOVO_CAPITULO, mensagem))
                                 .toList();
 
                 notificacoesRepositorio.saveAll(novasNotificacoes);

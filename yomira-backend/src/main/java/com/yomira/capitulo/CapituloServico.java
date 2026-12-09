@@ -112,6 +112,7 @@ public class CapituloServico {
 
             notificacoesServico.notificarNovoCapitulo(
                     capitulo.getObraId(),
+                    capitulo.getId(),
                     capitulo.getNumero(),
                     capitulo.getTitulo());
         }
@@ -124,8 +125,15 @@ public class CapituloServico {
             throw new RecursoNaoEncontradoExcecao("Obra não encontrada no catálogo");
         }
 
+        UUID capituloInicialId = dados.capituloInicialId() != null
+                ? dados.capituloInicialId()
+                : capituloRepositorio.findByObraIdAndNumero(obraId, dados.numeroInicial())
+                        .map(Capitulo::getId)
+                        .orElse(null);
+
         notificacoesServico.notificarNovosCapitulosEmMassa(
                 obraId,
+                capituloInicialId,
                 dados.quantidade(),
                 dados.numeroInicial(),
                 dados.numeroFinal());
@@ -352,6 +360,7 @@ public class CapituloServico {
         if (notificaSeguidores) {
             notificacoesServico.notificarNovoCapitulo(
                     capitulo.getObraId(),
+                    capitulo.getId(),
                     capitulo.getNumero(),
                     capitulo.getTitulo());
         }

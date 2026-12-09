@@ -8,6 +8,7 @@ import com.yomira.catalogo.DadoObraResposta;
 public record DadosNotificacaoResposta(
         UUID id,
         UUID obraId,
+        UUID capituloId,
         String tituloObra,
         String slugObra,
         String urlCapa,
@@ -20,6 +21,7 @@ public record DadosNotificacaoResposta(
         return new DadosNotificacaoResposta(
                 notificacoes.getId(),
                 notificacoes.getObraId(),
+                notificacoes.getCapituloId(),
                 obra != null ? obra.titulo() : null,
                 obra != null ? obra.slug() : null,
                 obra != null ? obra.urlCapa() : null,

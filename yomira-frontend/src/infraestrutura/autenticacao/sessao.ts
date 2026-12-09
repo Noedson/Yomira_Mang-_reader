@@ -11,6 +11,8 @@ export interface UsuarioLogado {
     email: string;
     papel: "LEITOR" | "UPLOADER" | "MODERADOR" | "ADMINISTRADOR";
     ativo: boolean;
+    apoiadorAte: string | null;
+    criadoEm: string;
 }
 
 export async function salvarTokenSessao(

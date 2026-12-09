@@ -73,7 +73,13 @@
 2. **Sininho de Notificações:** Contador de não lidas na barra de navegação, dropdown/lista de notificações de novos capítulos para seguidores da obra e ação de marcar como lida (individual e em lote).
 3. **Nota Média da Obra (0 a 5 estrelas):** Exibição da nota média e avaliações/comentários dos leitores na página da obra.
 4. **Histórico de Leitura do Usuário:** Tela/seção listando as obras e últimos capítulos lidos ordenados por `atualizadoEm DESC`.
-5. **Meu Perfil (`/perfil`):** Página pessoal do usuário (consumindo `/api/v1/identidade/usuario/meuPerfil`).
-6. **Sistema de Títulos (Gamificação):**
+5. **Sistema de Títulos (Gamificação — `V14`):**
    - Cadastro e concessão de títulos exclusivamente pelo **Administrador** (nome, cor/estilo, ícone).
-   - No **Meu Perfil**, visualização dos títulos desbloqueados com botões **Equipar / Desequipar título atual**, exibindo o título equipado como badge abaixo do nome do usuário.
+   - Conectar a seção **Meus títulos** em `/perfil` com botões **Equipar / Desequipar título atual**, exibindo o título equipado como badge abaixo do nome do usuário.
+
+### ✅ Concluído em 08/12/2026
+- **Backend (`DadosUsuarioResposta.java`):** Expostos `ativo` e `apoiadorAte` no endpoint `GET /api/v1/identidade/usuario/meuPerfil`.
+- **Frontend (`sessao.ts`, `MenuUsuario.tsx`, `/perfil/page.tsx`):** Criada a página **Meu Perfil (`/perfil`)** no estilo *Editorial Cósmico* com `<Suspense>` (compatível com `cacheComponents: true` do Next.js 16), Hero com separação de autoridades (`PapelUsuario` vs `apoiadorAte`), cards de resumo da jornada, seção **Meus títulos** preparada para o Sistema de Títulos e **Detalhes da conta**, além do link no dropdown do avatar (`MenuUsuario`).
+- **Frontend (`/obras/[id]`, `AcoesBibliotecaObra.tsx`, `bibliotecaApi.ts`, `acoesBiblioteca.ts`):** Redesign da página de detalhes da obra com **Hero Banner Full-Width** (fundo atmosférico desfocado da capa), tabela editorial de capítulos em `ListarCapituloObra.tsx`, e botões funcionais **`+ Adicionar à biblioteca`** (popover de status, favorito e remover) e **`🔔 Acompanhar`** (atalho de 1 clique).
+- **Backend (`V14__adicionar_capitulo_id_notificacao.sql`, `Notificacoes`, `DadosNotificacaoResposta`, `DadosNotificacaoLoteCapitulos`, `NotificacoesServico`, `CapituloServico`):** Adicionada coluna `capitulo_id UUID NULL` (`ON DELETE SET NULL`) em `notificacoes` para redirecionar o clique da notificação direto para `/ler/{capituloId}` (ou para o primeiro capítulo do lote em publicações em massa); `37/37` testes verdes.
+- **Frontend (`SinoNotificacoes.tsx`, `BarraNavegacao.tsx`, `notificacoesApi.ts`, `acoesNotificacoes.ts`, `FormularioPublicacaoEmMassa.tsx`):** Adicionado o **sininho de notificações** na barra de navegação com contador de não lidas, dropdown com capa/mensagem limpa/data, redirecionamento direto para `/ler/{capituloId}` e ações de marcar individual ou todas como lidas; corrigido o registro de `numerosPublicados` no upload em massa para disparar a notificação consolidada.

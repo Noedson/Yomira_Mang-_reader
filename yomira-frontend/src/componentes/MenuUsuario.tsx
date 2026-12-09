@@ -94,6 +94,21 @@ export function MenuUsuario({ usuario }: PropriedadesMenuUsuario) {
                         </p>
                     </div>
 
+                    {/* Conta Pessoal (disponível para todos os usuários logados) */}
+                    <div className="border-b border-borda-sutil p-1.5">
+                        <Link
+                            href="/perfil"
+                            role="menuitem"
+                            onClick={() => setAberto(false)}
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-texto-secundario transition hover:bg-superficie-elevada hover:text-texto-principal"
+                        >
+                            <span className="text-marca" aria-hidden="true">
+                                ◎
+                            </span>
+                            <span>Meu perfil</span>
+                        </Link>
+                    </div>
+
                     {/* Áreas de Autoridade (exibidas somente conforme o papel) */}
                     {ehUploaderOuAcima && (
                         <div className="border-b border-borda-sutil p-1.5">

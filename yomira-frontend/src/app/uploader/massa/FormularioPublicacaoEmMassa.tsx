@@ -217,6 +217,13 @@ export function FormularioPublicacaoEmMassa({
                         mensagem: resultado.mensagem,
                         progresso: resultado.status === "publicado" ? 100 : item.progresso,
                     });
+
+                    if (resultado.status === "publicado") {
+                        const numero = Number(item.numero.trim());
+                        if (!Number.isNaN(numero)) {
+                            numerosPublicados.push(numero);
+                        }
+                    }
                 } catch {
                     atualizarItem(item.idLocal, {
                         status: "erro",
