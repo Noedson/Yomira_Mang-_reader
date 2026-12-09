@@ -255,7 +255,7 @@ class ObraControllerTests {
                                 .file(arquivoPngReal).header("Authorization", "Bearer " + tokenUploader))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.urlCapa",
-                                                containsString("yomira-capas/" + obra.id() + "/")))
+                                                containsString("/" + obra.id() + "/")))
                                 .andExpect(jsonPath("$.urlCapa", containsString(".png")));
 
                 // 3. Uploader tenta sobrescrever capa já existente via PATCH (422) ou PUT (403)

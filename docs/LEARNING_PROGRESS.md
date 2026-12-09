@@ -5,7 +5,7 @@
 ---
 
 ## 📌 Status Atual do Projeto
-- **Backend (`yomira-backend/`):** Migrações `V1`–`V13` ativas; **9 módulos base + MinIO S3 + Redis (Cache & Rate Limit) + Substituição Moderada de Páginas + Desativação/Reativação Auditada e Exclusão Definitiva de Obras (`V13`)** implementados e validados (`.\mvnw.cmd test` 36/36 verde + Stress Test k6 `1.000 VUs` com `0,00%` erro).
+- **Backend (`yomira-backend/`):** Migrações `V1`–`V13` ativas; **9 módulos base + Garage S3 (`v1.1.0`, `compression_level = "none"`) + Redis (Cache & Rate Limit) + Substituição Moderada de Páginas + Desativação/Reativação Auditada e Exclusão Definitiva de Obras (`V13`)** implementados e validados (`.\mvnw.cmd test` 37/37 verde + Stress Test k6 `1.000 VUs` com `0,00%` erro).
 - **Frontend (`yomira-frontend/`):** Fundação BFF (`HttpOnly`), `/entrar`, Home (`/`), Catálogo completo (`/catalogo` com busca `>= 3` chars, filtro `#generos`, paginação `<= 20`, interruptor liga/desliga e atalho `✦ Gerenciar obra`), Menu Suspenso por Autoridade (`MenuUsuario.tsx` na `BarraNavegacao`), Detalhes por `UUID` (`/obras/[id]`), Leitor Anti-Scraping em `<canvas>` (`/ler/[capituloId]`) e Área de Publicação/Moderação unificada (`/uploader`, `/uploader/capitulos`, `/uploader/obras` e `/uploader/paginas`) concluídos (`tsc --noEmit` zerado).
 
 ## 🎯 Próxima Tarefa Definida pelo Noedson (Em Ordem de Execução)
@@ -43,6 +43,16 @@
 - **Backend:** `@EnableCaching` + `@CacheEvict("generos")`, correção de `getRequestURI()` e *fail-open* em `FiltroRatingLimiting`, `PutBucketPolicy` (`s3:GetObject`) automático em `yomira-capas`, segregação `PATCH` (`UPLOADER+` capa vazia) vs `PUT` (`MODERADOR+` substituição) em capas, busca de obra por `UUID` (`GET /obras/id/{id}`) e migração `V12__adicionar_auditoria_substituicao.sql` + rotas `PATCH /{id}/paginas/{ordem}` e `PUT /{id}/paginas/moderacao` auditadas.
 - **Frontend:** Nested Layout em `/uploader`, telas `/uploader/capitulos`, `/uploader/capas`, `/obras/[id]`, Leitor `<canvas>` (`/ler/[capituloId]` + Proxy BFF `/api/leitura/...`) e Leitor de Inspeção e Substituição da Moderação (`/uploader/paginas` com `PainelRevisao.tsx`).
 
+
+---
+
+### ✅ Concluído em 09/12/2026 — Benchmark S3 Real (321 Capítulos) & Migração para Garage S3
+- **Benchmark Real (`ArmazenamentoBenchmarkTests.java` + `docs/load-test/executar-benchmark-s3.ps1`):** Executado upload da obra completa real (**321 capítulos, 8.557 páginas `.webp`, 2.944,7 MB**) no mesmo disco (`E:`) via `ArmazenamentoObjeto` (`3` caps simultâneos + Virtual Threads + `Semaphore(12)`):
+  - **Garage (`v1.1.0`, Rust):** `184,55 s` (`46,4 pág/s`, `15,96 MB/s`, p95 `4.000 ms`, RAM pico `171,8 MiB`, `0` erros) — **3,1× mais rápido** e **3,4× menos RAM** que o MinIO.
+  - **MinIO (Go):** `568,21 s` (`15,1 pág/s`, `5,18 MB/s`, p95 `14.926 ms`, RAM pico `590,5 MiB`, `0` erros).
+  - **SeaweedFS (Go all-in-one):** `331,78 s` incompleto com `1.911` erros (`22,3%` falha, RAM pico `758,6 MiB`).
+- **Migração & Tuning (`docker-compose.yml`, `infra/garage/garage.toml`, `infra/garage/bootstrap-garage.ps1`, `.env.example`):** Garage adotado como S3 padrão (`yomira-capas` público na `:3902` via `website`, `yomira-capitulos` privado na `:3900`). Com `compression_level = "none"` (evitando recompressão `zstd` em `.webp`), a CPU caiu ~5× (`683%` → `62–144%`), RAM total dos 3 containers caiu para **`~115–131 MB`** e o upload real ponta a ponta no `/uploader/massa` caiu de `~14 s` para **`~4,3 s`** (~`1,4 s` efetivos/capítulo), passando inclusive pelo Cap. 211 (`177` páginas) com `HTTP 200` e `0` erros.
+- **Backend (`ConfiguracaoArmazenamento.java`, `ArmazenamentoObjeto.java`, `ObraControllerTests.java`, `NotificacoesControllerTests.java`):** Adicionados `requestChecksumCalculation(WHEN_REQUIRED)` e `responseChecksumValidation(WHEN_REQUIRED)` para compatibilidade AWS SDK v2 com Garage/S3 alternativos; tratamento idempotente de `501` em `PutBucketPolicy`; assertions de `urlCapa` desacoplados do caminho fixo do MinIO (`BUILD SUCCESS`).
 
 ---
 

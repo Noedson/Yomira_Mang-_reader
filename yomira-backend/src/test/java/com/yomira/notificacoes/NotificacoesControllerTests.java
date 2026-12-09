@@ -153,7 +153,7 @@ class NotificacoesControllerTests {
                                 .andExpect(jsonPath("$.length()").value(2))
                                 .andExpect(jsonPath("$[0].tituloObra").value("Solo Leveling"))
                                 .andExpect(jsonPath("$[0].slugObra").value("solo-leveling"))
-                                .andExpect(jsonPath("$[0].urlCapa", containsString("/yomira-capas/")))
+                                .andExpect(jsonPath("$[0].urlCapa", containsString(".png")))
                                 .andExpect(jsonPath("$[1].mensagem",
                                                 containsString("[Solo Leveling] Novo capítulo 10 disponível")));
 

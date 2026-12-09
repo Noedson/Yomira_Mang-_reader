@@ -193,8 +193,14 @@ public class ArmazenamentoObjeto {
             politicaPublicaCapasAplicada = true;
             log.info("Política pública de leitura (s3:GetObject) aplicada com sucesso no bucket '{}'.", bucketCapas);
         } catch (S3Exception ex) {
-            log.warn("Provedor S3 não aceitou PutBucketPolicy automático no bucket '{}' (status {}).",
-                    bucketCapas, ex.statusCode());
+            if (ex.statusCode() == 501) {
+                politicaPublicaCapasAplicada = true;
+                log.info("Provedor S3 não implementa PutBucketPolicy no bucket '{}' (status 501); assumindo acesso público configurado no provedor.",
+                        bucketCapas);
+            } else {
+                log.warn("Provedor S3 não aceitou PutBucketPolicy automático no bucket '{}' (status {}).",
+                        bucketCapas, ex.statusCode());
+            }
         }
     }
 

@@ -6,7 +6,7 @@
 ## 1. Infraestrutura Ativa (`docker-compose.yml` + `.env`)
 - **PostgreSQL 16 (`yomira-bancoDeDados-postgresql`):** Flyway `V1`–`V13` (`ddl-auto=validate`, `open-in-view=false`, HikariCP `30`).
 - **Redis 7 (`yomira-redis`):** Cache Spring (`@EnableCaching` em `ObraServico`, TTL `60s`) + Rate Limiting na borda (`FiltroRatingLimiting`, *fail-open*, `120 req/min`).
-- **MinIO S3 (`yomira-minio` — `http://localhost:9000` / Console `9001`):** Bucket `yomira-capas` público apenas para leitura (`PutBucketPolicy` `s3:GetObject` automático na subida); bucket `yomira-capitulos` estritamente **`PRIVATE`** (URLs pré-assinadas de `5 min`). Produção planejada para **Cloudflare R2**.
+- **Garage S3 (`yomira-garage` — `dxflrs/garage:v1.1.0`, S3 `http://127.0.0.1:3900` / Web `3902`):** `compression_level = "none"` (páginas já são WebP), `db_engine = "sqlite"`, bootstrap via `infra/garage/bootstrap-garage.ps1`. Bucket `yomira-capas` público somente leitura via `website` (`http://yomira-capas.web.garage.localhost:3902`); bucket `yomira-capitulos` estritamente **`PRIVATE`** (URLs pré-assinadas de `5 min`). MinIO mantido apenas como fallback opcional (`--profile minio`). Produção planejada *self-hosted* com Garage.
 - **Runtime:** Java 21 LTS (`spring.threads.virtual.enabled=true`) + Spring Boot `4.1.3` (`yomira-backend/`) e Next.js `16.4.6` BFF (`yomira-frontend/`).
 
 ## 2. Mapa dos 9 Módulos Implementados (`yomira-backend/` — `V1` a `V13`)
