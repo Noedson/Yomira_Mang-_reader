@@ -33,7 +33,7 @@ import com.yomira.notificacoes.NotificacoesServico;
 @Service
 public class CapituloServico {
 
-    private static final int MAXIMO_PAGINAS_POR_CAPITULO = 200;
+    private static final int MAXIMO_PAGINAS_POR_CAPITULO = 1000;
     private static final int CONCORRENCIA_UPLOAD_PAGINAS = 10;
     private static final long TAMANHO_MAXIMO_PAGINAS_BYTES = 5L * 1024 * 1024; // 5MB
     private static final String PREFIXO_CAMINHO_CAPITULOS = "/capitulos/";

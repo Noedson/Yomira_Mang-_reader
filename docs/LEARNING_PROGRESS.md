@@ -69,7 +69,10 @@
   - Lista de Capítulos em `/obras/[id]` com barra de busca, ordenação (`↓↑`) e scroll interno estilizado nas cores do Yomira (`.scroll-yomira` em `globals.css`).
 
 ### 🚀 Backlog Prioritário (Próxima Sessão)
-1. **Minha Biblioteca (`/biblioteca`):** Estante pessoal do leitor com status (`LENDO`, `PLANEJO_LER`, `CONCLUIDO`, `PAUSADO`, `ABANDONADO`), favoritos e integração na página da obra.
+1. **Limite de páginas por capítulo (200 → 500) + Janela deslizante no leitor `<canvas>`:**
+   - Aumentar `MAXIMO_PAGINAS_POR_CAPITULO` para `500` em `CapituloServico.java` (usando a constante nas mensagens de erro).
+   - Implementar descarte de `<canvas>` fora da viewport (janela deslizante) em `PaginaCanvas.tsx` para economizar RAM em capítulos longos (250+ páginas) e quebrar scripts simples de captura no console.
+2. **Minha Biblioteca (`/biblioteca`):** Estante pessoal do leitor com status (`LENDO`, `PLANEJO_LER`, `CONCLUIDO`, `PAUSADO`, `ABANDONADO`), favoritos e integração na página da obra.
 2. **Sininho de Notificações:** Contador de não lidas na barra de navegação, dropdown/lista de notificações de novos capítulos para seguidores da obra e ação de marcar como lida (individual e em lote).
 3. **Nota Média da Obra (0 a 5 estrelas):** Exibição da nota média e avaliações/comentários dos leitores na página da obra.
 4. **Histórico de Leitura do Usuário:** Tela/seção listando as obras e últimos capítulos lidos ordenados por `atualizadoEm DESC`.
